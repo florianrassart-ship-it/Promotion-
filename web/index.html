@@ -3,215 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Solum, prospection foncière</title>
+<title>Solum · Prospection foncière</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-/* VOICE: outil de travail quotidien d'un développeur foncier, sobre et précis
-   IDEA: le bureau d'urbanisme, plan de secteur sur la table, fiche de renseignement à côté
-   PICTURE: la carte parcellaire réelle de la zone test, dessinée à l'échelle
-   COLOUR and TYPE: pierre, noir, brique (le rouge "habitat" du plan de secteur), panneaux blancs ; Schibsted Grotesk
-   LAYOUT: barre de navigation, une vue à la fois, carte + panneau latéral, fiches en tableaux réglés */
-:root{color-scheme:light dark;
---bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211e1b);--ink:light-dark(#151312,#f1ede8);--mute:light-dark(#5f5a54,#a9a29a);
---line:light-dark(#d3cec7,#3a3531);--brick:light-dark(#c8371e,#ef6a4f);--brick-t:light-dark(#f6ddd6,#3d2119);
---ok:light-dark(#1f6f43,#6fcf97);--ok-t:light-dark(#dcefe3,#173226);--warn:light-dark(#9a5b00,#f2b155);--warn-t:light-dark(#f8ead2,#3a2c14);
---bad:light-dark(#9b1c1c,#f08a8a);--bad-t:light-dark(#f6dcdc,#3b1a1a);--info:light-dark(#2b4f7a,#8fb3e0);--info-t:light-dark(#dde7f3,#1b2838);
---hab:light-dark(#efb3a8,#7a3a30);--zacc:light-dark(#f4d6a6,#6b5326);--parc:light-dark(#bcd9ab,#355a2a);--bld:light-dark(#57514b,#cfc7bd)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
-a{color:var(--brick)}
-h1,h2,h3{line-height:1.1;margin:0 0 .4em;text-wrap:balance}
-h1{font-size:clamp(32px,4.2vw,50px);font-weight:700}h2{font-size:24px;font-weight:700}h3{font-size:17px;font-weight:600}
-.top{position:sticky;top:0;z-index:20;background:var(--ink);color:var(--bg);display:flex;align-items:center;gap:18px;padding:0 max(3vw,12px);min-height:56px}
-.logo{font-weight:700;font-size:20px;letter-spacing:-.01em;white-space:nowrap}.logo b{color:var(--brick)}
-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
-nav a{flex:none;color:inherit;text-decoration:none;padding:16px 12px;white-space:nowrap;font-size:15px;opacity:.75;border-bottom:3px solid transparent}
-nav a.on{opacity:1;border-bottom-color:var(--brick)}nav a:focus-visible{outline:2px solid var(--brick)}
-.band{padding:clamp(20px,3vw,40px) max(3vw,14px)}
-.wrap{max-width:1320px;margin:0 auto}
-section[data-view]{display:none}section[data-view].on{display:block}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
-.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.kpi .v{font-size:30px;font-weight:700;line-height:1.1;white-space:nowrap}.kpi .l{color:var(--mute);font-size:14px}
-.badge{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;vertical-align:middle}
-.st-ok{background:var(--ok-t);color:var(--ok)}.st-demo{background:var(--warn-t);color:var(--warn)}.st-todo{background:var(--line);color:var(--mute)}
-.st-check{background:var(--info-t);color:var(--info)}.st-bad{background:var(--bad-t);color:var(--bad)}.st-calc{background:var(--brick-t);color:var(--brick)}
-table{border-collapse:collapse;width:100%;font-size:15px}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--mute);font-size:14px}
-td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-tr.click{cursor:pointer}tr.click:hover td{background:var(--brick-t)}
-.scroll{overflow-x:auto}
-button,.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
-button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
-button:disabled{opacity:.45;cursor:default}
-input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:100%}
-input[type=range]{accent-color:var(--brick);padding:0;border:0;background:none}
-label{font-size:14px;color:var(--mute);display:block}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.muted{color:var(--mute)}.small{font-size:14px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center}
-.heromap{background:var(--panel);border:1px solid var(--line);border-radius:12px;aspect-ratio:1/1.05;overflow:hidden}
-.heromap svg{width:100%;height:100%;display:block}
-.maplay{display:grid;grid-template-columns:300px minmax(0,1fr) 360px;gap:14px;align-items:start}
-.mapbox{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;height:calc(100vh - 150px);min-height:460px;overflow:hidden;touch-action:none}
-.mapbox svg{width:100%;height:100%;display:block;cursor:grab}
-.mapctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.mapctl button{min-width:44px;padding:0;font-size:20px}
-.legend{position:absolute;left:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;max-width:70%}
-.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px}
-.side{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 150px);overflow:auto}
-.chk{display:flex;gap:8px;align-items:center;min-height:32px;font-size:15px;color:var(--ink)}.chk input{width:18px;min-height:18px}
-.res{list-style:none;margin:0;padding:0}.res li{padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between;gap:8px}
-.res li:hover,.res li.on{background:var(--brick-t)}
-.cat{border-top:4px solid var(--line);padding-top:10px}.cat.c1{border-color:var(--ok)}.cat.c2{border-color:var(--warn)}.cat.c3{border-color:var(--bad)}.cat.c4{border-color:var(--info)}
-.cat ul{margin:6px 0 0;padding-left:18px}.cat li{margin-bottom:8px}
-.src{font-size:13px;color:var(--mute)}
-.big{font-size:clamp(34px,5vw,52px);font-weight:700;line-height:1.05;white-space:nowrap}
-.formula{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--bg);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
-.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{background:transparent;color:var(--ink);border-color:var(--line)}.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.hyp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.sens td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.sens td.base{font-weight:700;outline:2px solid var(--brick);outline-offset:-2px}
-.neg{color:var(--bad)}.pos{color:var(--ok)}
-.empty{padding:28px;text-align:center;color:var(--mute)}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
-.toast.on{opacity:1}
-@media (prefers-reduced-motion:reduce){.toast{transition:none}}
-@media(max-width:1180px){.maplay{grid-template-columns:minmax(0,1fr)}.mapbox{height:62vh}.side{max-height:none}}
-@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
-</style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/solum.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');const h=t.tHead?t.tHead.rows[0]:t.rows[0];c.dataset.l=h?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="top">
-  <div class="logo">Solum<b>.</b></div>
-  <nav id="nav">
-    <a href="#accueil">Accueil</a><a href="#tableau">Tableau de bord</a><a href="#carte">Carte</a><a href="#parcelle">Parcelle</a>
-    <a href="#simulateur">Simulateur</a><a href="#bilan">Bilan promoteur</a><a href="#opportunites">Mes opportunités</a><a href="#donnees">Données et statut</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="8.5" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="15" width="7" height="5.5" rx="1.5"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8 9 4.5Z"/><path d="M9 4.5v12.7M15 6.8v12.7"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16.8l-5.5 3.7z"/></symbol>
+ <symbol id="i-scan" viewBox="0 0 24 24"><path d="M13.5 3.5H7A2 2 0 0 0 5 5.5v13a2 2 0 0 0 2 2h4"/><path d="M13.5 3.5v4.5H18"/><path d="M18 8v2.5"/><circle cx="16" cy="16" r="3"/><path d="m20.5 20.5-2.3-2.3"/></symbol>
+ <symbol id="i-blocks" viewBox="0 0 24 24"><rect x="3.5" y="10.5" width="7.5" height="10" rx="1"/><rect x="13" y="3.5" width="7.5" height="17" rx="1"/><path d="M6.5 14.5h1.5M6.5 17.5h1.5M16 7.5h1.5M16 11h1.5M16 14.5h1.5"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><path d="M7 16.5v-5"/><path d="M11.5 16.5v-10"/><path d="M16 16.5v-3.5"/><path d="M20 16.5V8"/></symbol>
+ <symbol id="i-brief" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="13" rx="2"/><path d="M9 7V5.5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2V7"/><path d="M3.5 12.5h17"/></symbol>
+ <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15.5" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8 12 3.5Z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5" opacity=".5"/></symbol>
+ <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+ <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+ <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+ <symbol id="i-area" viewBox="0 0 24 24"><path d="M4.5 18.5 8 5.5l11.5 3-3 10z"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></symbol>
+ <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></symbol>
+ <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4.5 17.5 8.5 5l11 3.5-3 11z"/><path d="M8.5 5 11 13l5.5 6.5M11 13l8.5-4.5"/></symbol>
+</svg>
+
+<div class="app">
+<aside class="sb" id="sb">
+  <a class="sb-logo" href="#tableau"><span class="sb-mark"><svg viewBox="0 0 24 24"><use href="#i-logo"/></svg></span><span class="lbl">Solum</span></a>
+  <nav class="sb-nav" id="nav" aria-label="Navigation principale">
+    <a class="nl" href="#tableau" title="Tableau de bord"><svg class="i"><use href="#i-dash"/></svg><span class="lbl">Tableau de bord</span></a>
+    <a class="nl" href="#carte" title="Prospection cartographique"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Prospection</span></a>
+    <a class="nl" href="#parcelles" title="Parcelles enregistrées"><svg class="i"><use href="#i-book"/></svg><span class="lbl">Parcelles enregistrées</span></a>
+    <div class="sb-sec">Analyse</div>
+    <a class="nl" href="#analyse" title="Analyses urbanistiques"><svg class="i"><use href="#i-scan"/></svg><span class="lbl">Analyses urbanistiques</span></a>
+    <a class="nl" href="#simulateur" title="Simulations immobilières"><svg class="i"><use href="#i-blocks"/></svg><span class="lbl">Simulations</span></a>
+    <a class="nl" href="#bilan" title="Bilans financiers"><svg class="i"><use href="#i-chart"/></svg><span class="lbl">Bilans financiers</span></a>
+    <div class="sb-sec">Suivi</div>
+    <a class="nl" href="#operations" title="Mes opérations"><svg class="i"><use href="#i-brief"/></svg><span class="lbl">Mes opérations</span></a>
   </nav>
-</header>
-
-<section data-view="accueil"><div class="band"><div class="wrap">
-  <div class="hero">
-    <div>
-      <p class="badge st-calc">Prototype · nom provisoire</p>
-      <h1>De la parcelle au prix maximum du terrain, en une seule analyse</h1>
-      <p>Solum réunit la prospection foncière, la lecture urbanistique d'une parcelle wallonne, la simulation de projets et le bilan promoteur. Chaque chiffre affiche sa source ou l'hypothèse qui le produit.</p>
-      <p class="small muted" id="heroNote"></p>
-      <div class="row"><a class="btn" href="#carte" style="text-decoration:none">Ouvrir la carte</a><button class="ghost" onclick="location.hash='donnees'">Voir ce qui fonctionne déjà</button></div>
-    </div>
-    <div class="heromap" id="heroMap" aria-label="Carte parcellaire de la zone test"></div>
+  <div class="sb-foot">
+    <a class="nl" href="#parametres" title="Paramètres"><svg class="i"><use href="#i-set"/></svg><span class="lbl">Paramètres</span></a>
+    <div class="sb-meta" title="Données publiques du Service public de Wallonie"><i class="dot"></i><span id="sbMeta">Wallonie · données SPW</span></div>
   </div>
-</div></div>
-<div class="band" style="padding-top:0"><div class="wrap"><div class="grid3" id="modules"></div></div></div></section>
+</aside>
 
-<section data-view="tableau"><div class="band"><div class="wrap">
-  <h2 id="dashTitle"></h2><p class="muted small" id="dashSub"></p>
-  <div class="kpis" id="kpis"></div>
-  <div class="grid2" style="margin-top:16px">
-    <div class="panel"><h3>Meilleures opportunités de la zone</h3><p class="small muted">Classées par score de prospection (détail du score dans chaque fiche).</p><div class="scroll"><table id="topTable" class="stack"></table></div></div>
-    <div class="panel"><h3>Mes opportunités enregistrées</h3><div id="dashOpps"></div></div>
-  </div>
-</div></div></section>
+<div class="main">
+  <header class="tb">
+    <button class="quiet icon menu" id="menuBtn" aria-label="Ouvrir le menu"><svg class="i"><use href="#i-menu"/></svg></button>
+    <div class="crumbs" id="crumbs"></div>
+    <form class="gsearch" id="gs" role="search">
+      <svg class="i"><use href="#i-search"/></svg>
+      <input id="gq" placeholder="CaPaKey ou adresse en Wallonie" autocomplete="off" aria-label="Rechercher une parcelle">
+      <kbd>/</kbd>
+    </form>
+    <span class="selchip" id="selChip"></span>
+  </header>
 
-<section data-view="carte"><div class="band" style="padding-top:14px"><div class="wrap" style="max-width:none">
-  <div class="maplay">
-    <div class="side">
-      <div class="panel">
-        <label for="q">Rechercher dans la zone test</label>
-        <input id="q" placeholder="Adresse, rue ou référence (ex. D 21)" autocomplete="off">
+  <section data-view="tableau"><div class="page" id="dashV"></div></section>
+
+  <section data-view="carte" class="v-map"><div class="page">
+    <div class="mapwrap" id="mapbox">
+      <svg id="map" role="img" aria-label="Carte des parcelles de la zone test"></svg>
+
+      <div class="float card m-search">
+        <div class="in"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Rue, adresse ou référence (ex. D 21)" autocomplete="off" aria-label="Rechercher dans la zone"></div>
         <ul class="res" id="qres"></ul>
       </div>
-      <div class="panel">
-        <h3>Filtres de prospection</h3>
-        <label for="fZone">Zone au plan de secteur</label>
-        <select id="fZone"><option value="all">Toutes</option><option value="H01" selected>Habitat (majoritaire)</option><option value="D01">Touchée par une ZACC</option></select>
-        <label for="fMin" style="margin-top:8px">Surface minimale : <b id="fMinV"></b></label>
-        <input id="fMin" type="range" min="0" max="5000" step="100" value="1000">
-        <label for="fBuilt" style="margin-top:8px">Part bâtie maximale : <b id="fBuiltV"></b></label>
-        <input id="fBuilt" type="range" min="0" max="100" step="5" value="15">
+      <div class="float m-tools">
+        <button class="sm" id="tFilters" aria-expanded="false"><svg class="i"><use href="#i-filter"/></svg>Filtres</button>
+        <button class="sm" id="tLayers" aria-expanded="false"><svg class="i"><use href="#i-layers"/></svg>Couches</button>
+        <span class="count" id="fCount"></span>
+      </div>
+
+      <div class="float card m-pop" id="popFilters">
+        <div class="card-h"><h4>Filtres de prospection</h4><button class="quiet icon sm" data-close="popFilters" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="field"><label for="fZone">Zone au plan de secteur</label>
+        <select id="fZone"><option value="all">Toutes</option><option value="H01" selected>Habitat (majoritaire)</option><option value="D01">Touchée par une ZACC</option></select></div>
+        <div class="field"><label for="fMin">Surface minimale <b id="fMinV"></b></label><input id="fMin" type="range" min="0" max="5000" step="100" value="1000"></div>
+        <div class="field"><label for="fBuilt">Part bâtie maximale <b id="fBuiltV"></b></label><input id="fBuilt" type="range" min="0" max="100" step="5" value="15"></div>
+        <hr class="sep">
         <label class="chk"><input type="checkbox" id="fAlea" checked> Exclure l'aléa d'inondation élevé</label>
         <label class="chk"><input type="checkbox" id="fBdes"> Exclure les parcelles à démarches sol (BDES)</label>
-        <p class="small" id="fCount"></p>
       </div>
-      <div class="panel">
-        <h3>Couches</h3>
-        <label class="chk"><input type="checkbox" data-layer="pds" checked> Plan de secteur</label>
-        <label class="chk"><input type="checkbox" data-layer="alea" checked> Aléa d'inondation moyen et élevé</label>
-        <label class="chk"><input type="checkbox" data-layer="bld" checked> Bâtiments cadastraux</label>
-        <label class="chk"><input type="checkbox" data-layer="lot"> Permis d'urbanisation (lotissements)</label>
-        <label class="chk"><input type="checkbox" data-layer="sol"> SOL / ancien PCA</label>
-        <label class="chk"><input type="checkbox" data-layer="centr"> Centralité SDT</label>
-        <label class="chk"><input type="checkbox" data-layer="score" checked> Colorer selon le score</label>
-        <p class="small muted">Photo aérienne et fond de plan : <span class="badge st-todo">À venir</span> dans la version serveur.</p>
+      <div class="float card m-pop" id="popLayers">
+        <div class="card-h"><h4>Couches</h4><button class="quiet icon sm" data-close="popLayers" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <label class="lay"><input type="checkbox" data-layer="pds" checked><span class="sw" style="background:var(--z-hab)"></span>Plan de secteur</label>
+        <label class="lay"><input type="checkbox" data-layer="alea" checked><span class="sw" style="background:var(--al-m)"></span>Aléa d'inondation moyen et élevé</label>
+        <label class="lay"><input type="checkbox" data-layer="bld" checked><span class="sw" style="background:var(--bld)"></span>Bâtiments cadastraux</label>
+        <label class="lay"><input type="checkbox" data-layer="lot"><span class="sw" style="border:1.5px dashed var(--blue-600);background:none"></span>Permis d'urbanisation</label>
+        <label class="lay"><input type="checkbox" data-layer="sol"><span class="sw" style="border:1.5px solid #8A79B8;background:none"></span>SOL / ancien PCA</label>
+        <label class="lay"><input type="checkbox" data-layer="centr"><span class="sw" style="border:1.5px dotted var(--sage-700);background:none"></span>Centralité SDT</label>
+        <hr class="sep">
+        <label class="lay"><input type="checkbox" data-layer="score" checked><span class="sw" style="background:linear-gradient(90deg,#EAF2FA,#7FA9D1)"></span>Colorer selon le score</label>
+        <p class="xs faint" style="margin:8px 0 0">Photo aérienne et fond de plan : prévus avec le relais SPW en ligne.</p>
       </div>
-    </div>
-    <div class="mapbox" id="mapbox">
-      <svg id="map" role="img" aria-label="Carte des parcelles de la zone test"></svg>
-      <div class="mapctl"><button class="ghost" id="zin" aria-label="Zoomer">+</button><button class="ghost" id="zout" aria-label="Dézoomer">−</button><button class="ghost" id="zfit" aria-label="Recentrer" style="font-size:15px">⤢</button></div>
-      <div class="legend" id="legend"></div>
-    </div>
-    <div class="side">
-      <div class="panel" id="quick"><div class="empty">Clique sur une parcelle pour voir sa synthèse.</div></div>
-      <div class="panel"><h3>Résultats filtrés</h3><ul class="res" id="flist"></ul></div>
-    </div>
-  </div>
-</div></div></section>
 
-<section data-view="parcelle"><div class="band"><div class="wrap" id="fiche"></div></div></section>
-<section data-view="simulateur"><div class="band"><div class="wrap" id="simu"></div></div></section>
-<section data-view="bilan"><div class="band"><div class="wrap" id="bilanV"></div></div></section>
-<section data-view="opportunites"><div class="band"><div class="wrap" id="opps"></div></div></section>
-<section data-view="donnees"><div class="band"><div class="wrap" id="dataV"></div></div></section>
+      <div class="float mapctl"><button id="zin" aria-label="Zoomer"><svg class="i"><use href="#i-plus"/></svg></button><button id="zout" aria-label="Dézoomer"><svg class="i"><use href="#i-minus"/></svg></button><button id="zfit" aria-label="Recentrer"><svg class="i"><use href="#i-fit"/></svg></button></div>
+      <div class="float card legend" id="legend"></div>
+
+      <button class="float ghost sm m-open" id="pOpen" aria-label="Afficher le panneau"><svg class="i"><use href="#i-panel"/></svg>Panneau</button>
+      <aside class="float card m-panel open" id="mpanel" aria-label="Parcelle sélectionnée">
+        <div class="ph"><div class="seg" id="pTabs"><button class="on" data-pt="sel">Parcelle</button><button data-pt="list">Résultats</button></div><button class="quiet icon sm" id="pClose" aria-label="Masquer le panneau"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="pb" id="pBody"><div id="quick"></div><ul class="res" id="flist" hidden></ul></div>
+        <div class="pf" id="pFoot"></div>
+      </aside>
+    </div>
+  </div></section>
+
+  <section data-view="parcelles"><div class="page" id="parcV"></div></section>
+  <section data-view="analyse"><div class="page" id="anaV"></div></section>
+  <section data-view="simulateur"><div class="page" id="simu"></div></section>
+  <section data-view="bilan"><div class="page" id="bilanV"></div></section>
+  <section data-view="operations"><div class="page" id="opsV"></div></section>
+  <section data-view="parametres"><div class="page" id="setV"></div></section>
+</div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="js/calc.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('fr-BE',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
-const eur=n=>Number.isFinite(n)?fmt(Math.round(n))+' €':'–';
-const m2=n=>fmt(n)+' m²';
-const pct=n=>fmt(n*100)+' %';
+const {fmt,eur,m2,pct,H0,HL,PCT,METHODS,formulaTxt}=window.SolumCalc;
+const ic=(n,cls='i')=>`<svg class="${cls}"><use href="#i-${n}"/></svg>`;
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800);};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const safeUrl=u=>/^https:\/\//.test(u||'')?u:'#';
 
 let D=null,P=[],sel=null;
-const EXTRACT_SRC='SPW, géoservices (geoservices.wallonie.be)';
 const DIVS={'92322':'Namur 4e div. (Jambes 2e div.)'};
 const ZN={H01:'Habitat',D01:'Zone d\'aménagement communal concerté (ZACC)',R05:'Zone de parc'};
+const ZN_S={H01:'Habitat',D01:'ZACC',R05:'Parc'};
+/* Couverture régionale : inventaire SPW du 28/11/2026 (data/wallonie/) */
+const WAL={communes:262,docs:2382,lots:52218,date:'28/11/2026'};
 
-/* ---------- géométrie ---------- */
 function dec(enc,s){const o=[];let x=0,y=0;for(let i=0;i<enc.length;i+=2){x+=enc[i];y+=enc[i+1];o.push([x/s,y/s]);}return o;}
 function pathOf(rings){return rings.map(r=>'M'+r.map(([x,y])=>x.toFixed(1)+' '+(D.m.h-y).toFixed(1)).join('L')+'Z').join('');}
 function ref(k){const m=k.match(/^(\d{5})([A-Z])(\d{4})\/(\d{2})(.)(\d{3})$/);if(!m)return k;let s=`${m[2]} ${+m[3]}`;if(m[4]!=='00')s+=`/${+m[4]}`;if(m[5]!=='_')s+=` ${m[5]}`;if(m[6]!=='000')s+=` ${+m[6]}`;return s;}
+function fmtDate(s){const [y,m,d]=s.split('-');return `${d}/${m}/${y}`;}
 
-/* ---------- hypothèses par défaut (démo) ---------- */
-const H0={
- maisonSBP:140,maisonLotMin:400,maisonFacade:9,coutMaison:1400,prixMaison:3100,ratioHabMaison:.88,
- empriseB:.35,niveauxB:3,ratioHabB:.82,surfAppart:85,parkRatio:1,coutAppart:1550,prixAppart:3800,coutPark:20000,prixPark:25000,
- lotMin:450,voirie:.12,coutVoirie:120,viabLot:15000,prixLot:190,
- nivExist:2,coutReno:1300,prixReno:2600,surfLogReno:75,coutDemo:80,
- hon:.08,etudes:.015,assur:.01,impr:.04,admin:.01,comm:.03,taux:.055,duree:24,tirage:.5,
- droits:.125,fraisActe:.015,tva:.21,
- margeCA:.15,margeCout:.18,roe:.40,fondsPropres:.25,margeAbs:300000
-};
-const HL={maisonSBP:['Surface de plancher par maison','m²'],maisonLotMin:['Terrain minimum par maison','m²'],maisonFacade:['Largeur de façade par maison','m'],coutMaison:['Coût construction maison (HTVA)','€/m²'],prixMaison:['Prix de vente maison neuve (TVAC)','€/m² hab.'],ratioHabMaison:['Habitable / plancher maison','ratio'],
- empriseB:['Emprise au sol de l\'immeuble','part parcelle'],niveauxB:['Nombre de niveaux','niv.'],ratioHabB:['Habitable / plancher','ratio'],surfAppart:['Surface moyenne par appartement','m²'],parkRatio:['Places de parking par logement','pl.'],coutAppart:['Coût construction appartements (HTVA)','€/m²'],prixAppart:['Prix de vente appartement neuf (TVAC)','€/m² hab.'],coutPark:['Coût place souterraine (HTVA)','€'],prixPark:['Prix de vente place (TVAC)','€'],
- lotMin:['Surface par lot à bâtir','m²'],voirie:['Part réservée à la voirie','part'],coutVoirie:['Coût de voirie (HTVA)','€/m²'],viabLot:['Viabilisation par lot (HTVA)','€'],prixLot:['Prix de vente terrain à bâtir','€/m²'],
- nivExist:['Niveaux du bâti existant','niv.'],coutReno:['Coût rénovation lourde (HTVA)','€/m²'],prixReno:['Prix de vente logement rénové','€/m² hab.'],surfLogReno:['Surface par logement rénové','m²'],coutDemo:['Coût de démolition','€/m² plancher'],
- hon:['Honoraires (architecte, ingénieurs)','% constr.'],etudes:['Études (sol, PEB, sécurité)','% constr.'],assur:['Assurances','% constr.'],impr:['Imprévus','% constr.'],admin:['Taxes et charges d\'urbanisme','% constr.'],comm:['Commercialisation','% CA'],taux:['Taux de financement','%/an'],duree:['Durée de l\'opération','mois'],tirage:['Encours moyen des coûts','part'],
- droits:['Droits d\'enregistrement sur le terrain','%'],fraisActe:['Frais d\'acte et divers','%'],tva:['TVA sur ventes neuves','%'],
- margeCA:['Marge cible sur chiffre d\'affaires','%'],margeCout:['Marge cible sur coût de revient','%'],roe:['Rentabilité cible des fonds propres','%'],fondsPropres:['Part de fonds propres','%'],margeAbs:['Marge cible en montant','€']};
-const PCT=new Set(['empriseB','voirie','tirage','hon','etudes','assur','impr','admin','comm','taux','droits','fraisActe','tva','margeCA','margeCout','roe','fondsPropres']);
 let HYP=Object.assign({},H0,store.get('solum-hyp',{}));
+const scenarios=(p,h=HYP)=>window.SolumCalc.scenarios(p,h);
+const bilan=(sc,m,h=HYP,c=0,pp=0,o=null)=>window.SolumCalc.bilan(sc,m,h,c,pp,o);
 
 /* ---------- analyse parcelle ---------- */
 function build(){
@@ -282,263 +228,324 @@ function questions(p){
  return q;
 }
 
-/* ---------- scénarios et bilan ---------- */
-function scenarios(p,h=HYP){
- const Ah=p.A*(p.hab||0), demoSBP=p.built*h.nivExist, out={};
- // A maisons
- {const byFront=p.front>0?Math.floor(p.front/h.maisonFacade):0, byArea=Math.floor(Ah/h.maisonLotMin), byRoad=Math.floor(Ah*(1-h.voirie)/h.maisonLotMin);
-  let n,road=false; if(byFront>=byArea){n=byArea}else if(byRoad>byFront&&Ah>2500){n=byRoad;road=true}else n=byFront;
-  const sbp=n*h.maisonSBP, shab=sbp*h.ratioHabMaison, roadA=road?Ah*h.voirie:0;
-  out.A={nom:'Maisons',n,unit:'maisons',sbp,shab,lotM2:n?Math.round((Ah-roadA)/n):0,road,roadA,
-   caTTC:shab*h.prixMaison,ca:shab*h.prixMaison/(1+h.tva),constr:sbp*h.coutMaison+n*h.viabLot+roadA*h.coutVoirie,demo:demoSBP*h.coutDemo,
-   notes:[road?`Voirie interne d'environ ${m2(roadA)} (${pct(h.voirie)} de la partie habitat)`:`Accès direct par la façade estimée de ${p.front} m`,`${n} lots d'environ ${m2(n?Math.round((Ah-roadA)/n):0)}`],fisc:'Vente sous TVA (bâtiment neuf et terrain attenant)'};}
- // B appartements
- {const emp=Ah*h.empriseB, sbp=emp*h.niveauxB, shab=sbp*h.ratioHabB, n=Math.floor(shab/h.surfAppart), pk=Math.round(n*h.parkRatio);
-  out.B={nom:'Immeuble à appartements',n,unit:'appartements',sbp,shab,emp,pk,caTTC:shab*h.prixAppart+pk*h.prixPark,ca:(shab*h.prixAppart+pk*h.prixPark)/(1+h.tva),constr:sbp*h.coutAppart+pk*h.coutPark,demo:demoSBP*h.coutDemo,
-   notes:[`Emprise ${m2(emp)} sur ${h.niveauxB} niveaux`,`${pk} places de parking`],fisc:'Vente sous TVA (bâtiment neuf)'};}
- // C lots
- {const byFront=p.front>0?Math.floor(p.front/(h.lotMin/30)):0, byRoad=Math.floor(Ah*(1-h.voirie)/h.lotMin), byArea=Math.floor(Ah/h.lotMin);
-  let n,road=false; if(byFront>=byArea){n=byArea}else if(byRoad>byFront&&Ah>2500){n=byRoad;road=true}else n=byFront;
-  const roadA=road?Ah*h.voirie:0, lotA=n?(Ah-roadA)/n:0;
-  out.C={nom:'Division en lots à bâtir',n,unit:'lots',sbp:0,shab:0,lotM2:Math.round(lotA),road,roadA,caTTC:n*lotA*h.prixLot,ca:n*lotA*h.prixLot,constr:n*h.viabLot+roadA*h.coutVoirie,demo:demoSBP*h.coutDemo,
-   notes:[`${n} lots d'environ ${m2(Math.round(lotA))}`,road?`Voirie interne d'environ ${m2(roadA)}`:'Lots desservis par la voirie existante (hypothèse : 30 m de profondeur)'],fisc:'Terrains vendus sans TVA, droits d\'enregistrement à charge des acquéreurs'};}
- // D transformation
- {if(p.built>20){const sbp=demoSBP, shab=sbp*.8, n=Math.max(1,Math.floor(shab/h.surfLogReno));
-   out.D={nom:'Transformation du bâti existant',n,unit:'logements',sbp,shab,caTTC:shab*h.prixReno,ca:shab*h.prixReno,constr:sbp*h.coutReno,demo:0,
-    notes:[`Bâti existant estimé à ${m2(p.built)} au sol sur ${h.nivExist} niveaux (hypothèse)`],fisc:'Régime à vérifier : droits d\'enregistrement, ou TVA si la rénovation est assimilée à du neuf'};}
-  else out.D={nom:'Transformation du bâti existant',n:0,na:'Sans objet : parcelle pas ou très peu bâtie'};}
- return out;
-}
-function bilan(sc,method,h=HYP,dC=0,dP=0,margeOverride=null){
- if(!sc||!sc.n)return null;
- const ca=sc.ca*(1+dP), constr=(sc.constr+sc.demo)*(1+dC);
- const fees={hon:constr*h.hon,etudes:constr*h.etudes,assur:constr*h.assur,impr:constr*h.impr,admin:constr*h.admin,comm:ca*h.comm};
- const sub=constr+Object.values(fees).reduce((a,b)=>a+b,0);
- const fin=sub*h.taux*(h.duree/12)*h.tirage;
- const C=sub+fin, kd=1+h.droits+h.fraisActe, kf=1+h.taux*(h.duree/12);
- const m=margeOverride;
- let L,margeTxt;
- if(method==='ca'){const mm=m??h.margeCA;L=(ca*(1-mm)-C)/(kd*kf);margeTxt=`Marge ${pct(mm)} du CA`;}
- else if(method==='cout'){const mm=m??h.margeCout;L=(ca/(1+mm)-C)/(kd*kf);margeTxt=`Marge ${pct(mm)} du coût de revient`;}
- else if(method==='roe'){const mm=m??h.roe;const k=mm*h.fondsPropres;L=(ca/(1+k)-C)/(kd*kf);margeTxt=`Rentabilité ${pct(mm)} sur ${pct(h.fondsPropres)} de fonds propres`;}
- else {const M=h.margeAbs;L=(ca-M-C)/(kd*kf);margeTxt=`Marge de ${eur(M)}`;}
- const acq=Math.max(L,0)*(kd-1), finL=Math.max(L,0)*kd*(kf-1), PR=C+Math.max(L,0)*kd*kf, marge=ca-PR;
- return {ca,constr,fees,fin,C,L,acq,finL,PR,marge,margeTxt,kd,kf};
-}
-const METHODS={ca:'Marge sur chiffre d\'affaires',cout:'Marge sur coût de revient',roe:'Rentabilité des fonds propres',res:'Résiduelle (marge en montant)'};
+
+
+/* ---------- animations de chiffres ---------- */
+function tween(el,to,format){if(!el)return;const from=parseFloat(el.dataset.v);el.dataset.v=to;if(!Number.isFinite(from)||!Number.isFinite(to)||matchMedia('(prefers-reduced-motion:reduce)').matches){el.textContent=format(to);return;}
+ const t0=performance.now(),d=320;cancelAnimationFrame(el._r);const step=t=>{const k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,3);el.textContent=format(from+(to-from)*e);if(k<1)el._r=requestAnimationFrame(step);};el._r=requestAnimationFrame(step);}
+function rangeFill(inp){const p=(inp.value-inp.min)/(inp.max-inp.min)*100;inp.style.setProperty('--p',p+'%');}
+const keur=n=>fmt(Math.round(n/1000))+' k€';
+const scoreBar=s=>`<span class="score"><i style="--v:${s}%"></i>${s}</span>`;
 
 /* ---------- carte ---------- */
 let VB=null,layers={pds:true,alea:true,bld:true,lot:false,sol:false,centr:false,score:true};
 const F={zone:'H01',min:1000,built:15,alea:true,bdes:false};
 function passes(p){if(F.zone==='H01'&&p.hab<.5)return false;if(F.zone==='D01'&&p.zacc<=0)return false;if(p.A<F.min)return false;if(p.bratio*100>F.built)return false;if(F.alea&&p.aleaE>0.05)return false;if(F.bdes&&p.bdes===1)return false;return true;}
-function scoreColor(s){const t=s/100;return `color-mix(in srgb, var(--brick) ${Math.round(15+75*t)}%, transparent)`;}
-function drawMap(svg,mini=false){
+function scoreColor(s){return `rgba(127,169,209,${(.05+.28*s/100).toFixed(2)})`;}
+function drawMap(svg){
  const h=D.m.h,w=D.m.w;let o='';
- const zc={H01:'var(--hab)',D01:'var(--zacc)',R05:'var(--parc)'};
- if(mini||layers.pds)o+=D.ov.pds.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="${zc[f.a.AFFECT]||'none'}" fill-opacity="${mini?.55:.45}" stroke="none"/>`).join('');
- if(!mini&&layers.alea)o+=D.ov.alea.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="${/élevé/.test(f.a[1])?'#8e1b5a':'#e8902a'}" fill-opacity=".55" stroke="none"/>`).join('');
- if(mini||layers.bld)o+=`<g fill="var(--bld)" fill-opacity="${mini?.8:.75}">`+D.B.map(r=>`<path d="${pathOf(r.map(e=>dec(e,1)))}"/>`).join('')+'</g>';
- o+=P.map(p=>{const ok=passes(p);const fill=!mini&&layers.score&&ok?scoreColor(p.score):'transparent';return `<path data-i="${p.i}" d="${pathOf(p.rings)}" fill="${fill}" stroke="${mini?'var(--ink)':ok?'var(--ink)':'var(--mute)'}" stroke-width="${mini?.5:ok?.9:.5}" stroke-opacity="${ok||mini?.85:.45}" vector-effect="non-scaling-stroke" style="cursor:pointer"/>`;}).join('');
- if(!mini&&layers.lot)o+=D.ov.lot.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="none" stroke="#2b4f7a" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`).join('');
- if(!mini&&layers.sol)o+=D.ov.sol.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="none" stroke="#6b3fa0" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`).join('');
- if(!mini&&layers.centr)o+=D.ov.centr.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="none" stroke="#1f6f43" stroke-width="3" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>`).join('');
- if(!mini&&sel!=null)o+=`<path d="${pathOf(P[sel].rings)}" fill="none" stroke="var(--brick)" stroke-width="4" vector-effect="non-scaling-stroke"/>`;
+ const zc={H01:'var(--z-hab)',D01:'var(--z-zacc)',R05:'var(--z-parc)'};
+ if(layers.pds)o+=D.ov.pds.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="${zc[f.a.AFFECT]||'none'}" fill-opacity=".38" stroke="none"/>`).join('');
+ if(layers.alea)o+=D.ov.alea.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="${/élevé/.test(f.a[1])?'var(--al-e)':'var(--al-m)'}" fill-opacity=".5" stroke="none"/>`).join('');
+ if(layers.bld)o+=`<g fill="var(--bld)">`+D.B.map(r=>`<path d="${pathOf(r.map(e=>dec(e,1)))}"/>`).join('')+'</g>';
+ o+=P.map(p=>{const ok=passes(p);const fill=layers.score&&ok?scoreColor(p.score):'transparent';return `<path data-i="${p.i}" d="${pathOf(p.rings)}" fill="${fill}" stroke="${ok?'#7D8A98':'var(--parcel)'}" stroke-width="${ok?.8:.5}" stroke-opacity="${ok?.9:.5}" vector-effect="non-scaling-stroke" style="cursor:pointer"/>`;}).join('');
+ if(layers.lot)o+=D.ov.lot.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="none" stroke="var(--blue-600)" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`).join('');
+ if(layers.sol)o+=D.ov.sol.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="none" stroke="#8A79B8" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`).join('');
+ if(layers.centr)o+=D.ov.centr.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="none" stroke="var(--sage-700)" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('');
+ if(sel!=null)o+=`<path d="${pathOf(P[sel].rings)}" fill="rgba(61,107,152,.10)" stroke="var(--blue-600)" stroke-width="2.4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
  svg.innerHTML=o;
- if(!VB||mini)svg.setAttribute('viewBox',`0 0 ${w} ${h}`);else svg.setAttribute('viewBox',VB.join(' '));
- svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+ svg.setAttribute('viewBox',(VB||[0,0,w,h]).join(' '));svg.setAttribute('preserveAspectRatio','xMidYMid meet');
 }
 function legend(){
- const items=[];if(layers.pds)items.push(['var(--hab)','Habitat'],['var(--zacc)','ZACC'],['var(--parc)','Parc']);
- if(layers.alea)items.push(['#e8902a','Aléa moyen'],['#8e1b5a','Aléa élevé']);
- if(layers.bld)items.push(['var(--bld)','Bâtiment']);if(layers.score)items.push(['var(--brick)','Score de prospection']);
- $('#legend').innerHTML=items.map(([c,l])=>`<span style="white-space:nowrap;margin-right:8px"><span class="sw" style="background:${c}"></span>${l}</span>`).join('')+`<div class="muted" style="margin-top:4px">Données SPW extraites le ${esc(fmtDate(D.m.ex))}</div>`;
+ const items=[];if(layers.pds)items.push(['var(--z-hab)','Habitat'],['var(--z-zacc)','ZACC'],['var(--z-parc)','Parc']);
+ if(layers.alea)items.push(['var(--al-m)','Aléa moyen'],['var(--al-e)','Aléa élevé']);
+ if(layers.bld)items.push(['var(--bld)','Bâtiment']);if(layers.score)items.push(['var(--blue)','Score']);
+ $('#legend').innerHTML=items.map(([c,l])=>`<span class="it"><span class="sw" style="background:${c}"></span>${l}</span>`).join('')+`<div class="faint" style="margin-top:4px">Zone test Jambes-Erpent · SPW, extraction du ${esc(fmtDate(D.m.ex))}</div>`;
 }
-function fmtDate(s){const [y,m,d]=s.split('-');return `${d}/${m}/${y}`;}
-function refreshMap(){drawMap($('#map'));legend();const L=P.filter(passes).sort((a,b)=>b.score-a.score);$('#fCount').innerHTML=`<b>${L.length}</b> parcelle${L.length>1?'s':''} sur ${P.length} correspondent aux filtres`;
- $('#flist').innerHTML=L.slice(0,40).map(p=>`<li data-i="${p.i}" class="${p.i===sel?'on':''}"><span>${esc(ref(p.k))} · ${m2(p.A)}</span><b>${p.score}</b></li>`).join('')||'<li class="muted">Aucune parcelle</li>';}
-function select(i,center){sel=i;store.set('solum-sel',P[i].k);refreshMap();quick();if(center)zoomTo(P[i]);}
+function refreshMap(){drawMap($('#map'));legend();const L=P.filter(passes).sort((a,b)=>b.score-a.score);$('#fCount').textContent=`${L.length} / ${P.length} parcelles`;
+ $('#flist').innerHTML=L.slice(0,60).map(p=>`<li data-i="${p.i}" class="${p.i===sel?'on':''}"><span><b style="font-weight:500">${esc(ref(p.k))}</b> <span class="faint">· ${m2(p.A)}</span></span>${scoreBar(p.score)}</li>`).join('')||'<li class="muted">Aucune parcelle ne correspond aux filtres</li>';}
+function select(i,center){sel=i;store.set('solum-sel',P[i].k);refreshMap();quick();chip();openPanel(true);document.querySelectorAll('.m-pop.open').forEach(x=>x.classList.remove('open'));setTab('sel');if(center)zoomTo(P[i]);}
 function zoomTo(p){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y]of p.rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,D.m.h-y);y1=Math.max(y1,D.m.h-y);}const pad=Math.max(x1-x0,y1-y0)*1.2+40;const cx=(x0+x1)/2,cy=(y0+y1)/2;VB=[cx-pad,cy-pad,pad*2,pad*2];$('#map').setAttribute('viewBox',VB.join(' '));}
+function openPanel(o){$('#mpanel').classList.toggle('open',o);$('#pOpen').hidden=o;}
+function setTab(t){document.querySelectorAll('#pTabs button').forEach(b=>b.classList.toggle('on',b.dataset.pt===t));$('#quick').hidden=t!=='sel';$('#flist').hidden=t!=='list';$('#pFoot').hidden=t!=='sel';}
+function catCounts(u){return `${u.c1.length?`<span class="badge st-ok">${u.c1.length} autorisé${u.c1.length>1?'s':''}</span> `:''}${u.c2.length?`<span class="badge st-demo">${u.c2.length} sous réserve</span> `:''}${u.c3.length?`<span class="badge st-bad">${u.c3.length} dérogation${u.c3.length>1?'s':''}</span> `:''}<span class="badge st-check">${u.c4.length} à confirmer</span>`;}
 function quick(){
- const p=P[sel];if(!p)return;const u=urban(p);
- $('#quick').innerHTML=`<p class="small muted" style="margin:0">Parcelle cadastrale · <span class="badge st-ok">Données réelles</span></p>
- <h2 style="margin:4px 0">${esc(ref(p.k))}</h2><p class="small" style="margin:0 0 8px">${esc(DIVS[p.k.slice(0,5)]||'Division '+p.k.slice(0,5))}<br>${p.adr.length?esc(p.adr.join(', ')):'<span class="muted">Aucune adresse ICAR sur la parcelle</span>'}</p>
- <table><tr><th>Superficie</th><td class="n">${m2(p.A)}</td></tr><tr><th>Emprise bâtie</th><td class="n">${m2(p.built)} (${pct(p.bratio)})</td></tr><tr><th>Zone</th><td>${esc(ZN[p.main])}</td></tr><tr><th>Façade estimée</th><td class="n">${p.front?p.front+' m':'non détectée'}</td></tr><tr><th>Score</th><td class="n"><b>${p.score}</b> / 100</td></tr></table>
- <p class="small" style="margin:10px 0">${u.c3.length?'<span class="badge st-bad">Dérogation ou procédure</span> ':''}${u.c2.length?'<span class="badge st-demo">Sous réserve</span> ':''}<span class="badge st-check">${u.c4.length} point${u.c4.length>1?'s':''} à confirmer</span></p>
- <div class="row"><button onclick="location.hash='parcelle'">Ouvrir la fiche</button><button class="ghost" onclick="location.hash='bilan'">Bilan</button></div>`;
+ const p=P[sel];if(!p){$('#quick').innerHTML=`<div class="empty">${ic('pin')}<p>Cliquez sur une parcelle pour afficher sa synthèse.</p></div>`;$('#pFoot').innerHTML='';return;}const u=urban(p);
+ $('#quick').innerHTML=`<p class="eyebrow">Parcelle cadastrale</p><h2 style="margin:0">${esc(ref(p.k))}</h2>
+ <p class="small muted" style="margin:2px 0 14px">${esc(DIVS[p.k.slice(0,5)]||'Division '+p.k.slice(0,5))} · <span class="faint">${esc(p.k)}</span><br>${p.adr.length?esc(p.adr.join(', ')):'<span class="faint">Aucune adresse ICAR sur la parcelle</span>'}</p>
+ <div class="kpis" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px"><div class="kpi" style="padding:10px 12px"><div class="l">Superficie</div><div class="v" style="font-size:20px">${m2(p.A)}</div></div><div class="kpi" style="padding:10px 12px"><div class="l">Score</div><div class="v" style="font-size:20px">${p.score}<span class="faint" style="font-size:13px;font-weight:400"> / 100</span></div></div></div>
+ <table class="kv"><tr><th>Zone</th><td>${esc(ZN[p.main])}</td></tr><tr><th>Emprise bâtie</th><td class="n">${m2(p.built)} · ${pct(p.bratio)}</td></tr><tr><th>Façade estimée</th><td class="n">${p.front?p.front+' m':'non détectée'}</td></tr><tr><th>Aléa d'inondation</th><td>${p.aleaE?'élevé':p.aleaM?'moyen':p.aleaF?'faible':'aucun'}</td></tr></table>
+ <p class="eyebrow" style="margin-top:16px">Analyse urbanistique</p><div class="row">${catCounts(u)}</div>`;
+ $('#pFoot').innerHTML=`<button onclick="location.hash='analyse'">Ouvrir la fiche</button><button class="ghost" onclick="location.hash='bilan'">Bilan</button>`;
 }
+function togglePop(id,btn){const el=$('#'+id),open=!el.classList.contains('open');document.querySelectorAll('.m-pop').forEach(p=>p.classList.remove('open'));document.querySelectorAll('.m-tools button').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-expanded','false')});if(open){el.classList.add('open');btn.classList.add('on');btn.setAttribute('aria-expanded','true');}}
 function initMap(){
- const svg=$('#map'),box=$('#mapbox');let drag=null;
+ const svg=$('#map');let drag=null;
  const pt=e=>{const r=svg.getBoundingClientRect();const vb=svg.viewBox.baseVal;const s=Math.max(vb.width/r.width,vb.height/r.height);const ox=(r.width*s-vb.width)/2,oy=(r.height*s-vb.height)/2;return [vb.x+(e.clientX-r.left)*s-ox,vb.y+(e.clientY-r.top)*s-oy,s];};
  const zoom=(f,c)=>{const vb=svg.viewBox.baseVal;const cx=c?c[0]:vb.x+vb.width/2,cy=c?c[1]:vb.y+vb.height/2;const w=Math.min(D.m.w*3,Math.max(40,vb.width*f)),hh=w*vb.height/vb.width;VB=[cx-(cx-vb.x)*w/vb.width,cy-(cy-vb.y)*hh/vb.height,w,hh];svg.setAttribute('viewBox',VB.join(' '));};
- svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.2:1/1.2,pt(e));},{passive:false});
- svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vb:[...(VB||[0,0,D.m.w,D.m.h])],s:pt(e)[2],moved:false,t:e.target};svg.setPointerCapture(e.pointerId);});
+ svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,pt(e));},{passive:false});
+ svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vb:[...(VB||[0,0,D.m.w,D.m.h])],s:pt(e)[2],moved:false};svg.setPointerCapture(e.pointerId);});
  svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(drag.moved){VB=[drag.vb[0]-dx*drag.s,drag.vb[1]-dy*drag.s,drag.vb[2],drag.vb[3]];svg.setAttribute('viewBox',VB.join(' '));}});
- svg.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const el=document.elementFromPoint(e.clientX,e.clientY);const i=el?.dataset?.i;if(i!=null)select(+i);}drag=null;});
+ svg.addEventListener('pointerup',e=>{if(drag&&!drag.moved){svg.releasePointerCapture(e.pointerId);const el=document.elementFromPoint(e.clientX,e.clientY);const i=el?.dataset?.i;if(i!=null)select(+i);}drag=null;});
  $('#zin').onclick=()=>zoom(1/1.4);$('#zout').onclick=()=>zoom(1.4);$('#zfit').onclick=()=>{VB=null;refreshMap();};
  document.querySelectorAll('[data-layer]').forEach(c=>c.onchange=()=>{layers[c.dataset.layer]=c.checked;refreshMap();});
- const upd=()=>{F.zone=$('#fZone').value;F.min=+$('#fMin').value;F.built=+$('#fBuilt').value;F.alea=$('#fAlea').checked;F.bdes=$('#fBdes').checked;$('#fMinV').textContent=m2(F.min);$('#fBuiltV').textContent=F.built+' %';refreshMap();};
+ const upd=()=>{F.zone=$('#fZone').value;F.min=+$('#fMin').value;F.built=+$('#fBuilt').value;F.alea=$('#fAlea').checked;F.bdes=$('#fBdes').checked;$('#fMinV').textContent=m2(F.min);$('#fBuiltV').textContent=F.built+' %';rangeFill($('#fMin'));rangeFill($('#fBuilt'));refreshMap();};
  ['#fZone','#fMin','#fBuilt','#fAlea','#fBdes'].forEach(s=>$(s).oninput=upd);upd();
+ $('#tFilters').onclick=e=>togglePop('popFilters',e.currentTarget);$('#tLayers').onclick=e=>togglePop('popLayers',e.currentTarget);
+ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>togglePop(b.dataset.close,$(b.dataset.close==='popFilters'?'#tFilters':'#tLayers')));
+ $('#pClose').onclick=()=>openPanel(false);$('#pOpen').onclick=()=>openPanel(true);openPanel(!matchMedia('(max-width:760px)').matches);
+ $('#pTabs').onclick=e=>{const b=e.target.closest('[data-pt]');if(b)setTab(b.dataset.pt);};
  $('#flist').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)select(+li.dataset.i,true);};
  $('#q').oninput=()=>{const v=$('#q').value.trim().toLowerCase();if(v.length<2){$('#qres').innerHTML='';return;}
   const r=P.filter(p=>ref(p.k).toLowerCase().includes(v)||p.k.toLowerCase().includes(v)||p.adr.some(a=>a.toLowerCase().includes(v))).slice(0,8);
-  $('#qres').innerHTML=r.map(p=>`<li data-i="${p.i}"><span>${esc(ref(p.k))}</span><span class="muted small">${esc(p.adr[0]||m2(p.A))}</span></li>`).join('')||'<li class="muted">Rien trouvé dans la zone test</li>';};
- $('#qres').onclick=e=>{const li=e.target.closest('li[data-i]');if(li){select(+li.dataset.i,true);}};
+  $('#qres').innerHTML=r.map(p=>`<li data-i="${p.i}"><span>${esc(ref(p.k))}</span><span class="faint small">${esc(p.adr[0]||m2(p.A))}</span></li>`).join('')||'<li class="muted">Rien dans la zone test. Utilisez la recherche en haut pour toute la Wallonie.</li>';};
+ $('#qres').onclick=e=>{const li=e.target.closest('li[data-i]');if(li){select(+li.dataset.i,true);$('#qres').innerHTML='';$('#q').value='';}};
 }
 
-/* ---------- vues ---------- */
-function needSel(el,what){if(sel!=null)return false;el.innerHTML=`<div class="panel empty"><h2>Aucune parcelle sélectionnée</h2><p>Choisis une parcelle sur la carte pour ${what}.</p><button onclick="location.hash='carte'">Aller à la carte</button></div>`;return true;}
+/* ---------- vues communes ---------- */
+function head(title,sub,actions=''){return `<div class="page-h"><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${actions?`<div class="row">${actions}</div>`:''}</div>`;}
+function needSel(el,title,what){if(sel!=null)return false;el.innerHTML=head(title)+`<div class="card empty">${ic('pin')}<h3>Aucune parcelle sélectionnée</h3><p>Choisissez une parcelle sur la carte pour ${what}.</p><a class="btn" href="#carte">Ouvrir la carte</a></div>`;return true;}
+function chip(){const p=P[sel];$('#selChip').innerHTML=p?`${ic('pin')}<b>${esc(ref(p.k))}</b>${m2(p.A)}`:'';}
+
+/* ---------- tableau de bord ---------- */
+const MODS=[['Carte de prospection','st-ok','Opérationnel (zone test)','Parcelles, bâtiments, plan de secteur, aléa, lotissements, SOL, centralités ; filtres et score.'],
+ ['Analyse en direct, toute la Wallonie','st-ok','Opérationnel en ligne','Recherche par CaPaKey ou adresse ; plan de secteur, aléa, BDES, guides, schémas, lotissements, avec liens SPW.'],
+ ['Fiche parcellaire et urbanistique','st-ok','Opérationnel (zone test)','Synthèse en quatre catégories, sources citées, questions pour la commune.'],
+ ['Simulateur et bilan promoteur','st-calc','Calculs justes, hypothèses démo','Quatre scénarios, quatre méthodes de prix maximum, sensibilité en direct.'],
+ ['Inventaire réglementaire communal','st-ok','262 communes','2 382 documents communaux et 52 218 permis d\'urbanisation inventoriés, mise à jour mensuelle.'],
+ ['Prescriptions communales chiffrées','st-check','En préparation','Gabarits et densités : lecture des documents, extraction citée, puis validation humaine.'],
+ ['Photo aérienne et fond de plan','st-todo','À venir','Orthophotos SPW, servies par le relais en ligne.'],
+ ['Marché immobilier','st-check','Source externe nécessaire','Statistiques SPF Finances et Statbel par commune ; transactions individuelles non publiques.'],
+ ['Environnement du terrain','st-todo','À venir','Hauteurs voisines (LiDAR), arrêts TEC, commerces et équipements.']];
+function viewDash(){
+ const hab=P.filter(p=>p.hab>=.5),free=P.filter(p=>p.hab>=.5&&p.A>=1000&&p.bratio<.1),o=store.get('solum-opps',{});
+ const top=[...P].sort((a,b)=>b.score-a.score).slice(0,8);const ks=Object.keys(o).filter(k=>P.some(p=>p.k===k));
+ $('#dashV').innerHTML=head('Tableau de bord',`Zone test Jambes-Erpent (Namur) · ${P.length} parcelles réelles · SPW, extraction du ${fmtDate(D.m.ex)}`,`<a class="btn ghost" href="#analyse">${ic('scan')}Analyser une parcelle</a><a class="btn" href="#carte">${ic('map')}Ouvrir la carte</a>`)+
+ `<div class="kpis">${[['area','Zone d\'habitat',fmt(hab.reduce((t,p)=>t+p.A*p.hab,0)/10000,1)+' ha',`${hab.length} parcelles`],['home','Terrains nus ≥ 1 000 m²',free.length,'moins de 10 % bâtis'],['doc','En permis d\'urbanisation',P.filter(p=>p.lot.length).length,'prescriptions à lire'],['drop','Aléa moyen ou élevé',P.filter(p=>p.aleaE+p.aleaM>0).length,'parcelles touchées'],['book','Parcelles enregistrées',ks.length,'dans ce navigateur']].map(([i,l,v,d])=>`<div class="kpi"><div class="l">${ic(i)}${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')}</div>
+ <div class="split" style="margin-top:16px">
+  <div class="card flush"><div class="card-h"><div><h3>Meilleures opportunités</h3><p class="small faint" style="margin:2px 0 0">Classées par score de prospection, détail dans chaque fiche</p></div><a class="small" href="#carte">Tout voir</a></div>
+   <div class="scroll" style="margin-top:8px"><table class="stack" id="topTable"><thead><tr><th>Parcelle</th><th class="n">Surface</th><th class="n">Bâti</th><th>Zone</th><th>Score</th></tr></thead><tbody>${top.map(p=>`<tr class="click" data-i="${p.i}"><td><b style="font-weight:500;color:var(--navy)">${esc(ref(p.k))}</b><div class="xs faint">${esc(p.adr[0]||'Sans adresse')}</div></td><td class="n">${m2(p.A)}</td><td class="n">${pct(p.bratio)}</td><td>${esc(ZN_S[p.main])}</td><td>${scoreBar(p.score)}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="stack-v">
+   <div class="card"><div class="card-h"><h3>Couverture Wallonie</h3><span class="badge st-ok">À jour</span></div>
+    <div class="kpis" style="grid-template-columns:repeat(3,1fr);gap:8px">${[[WAL.communes,'communes'],[fmt(WAL.docs),'documents communaux'],[fmt(WAL.lots),'permis d\'urbanisation']].map(([v,l])=>`<div><div class="big" style="font-size:22px">${v}</div><div class="xs muted">${l}</div></div>`).join('')}</div>
+    <p class="xs faint" style="margin:12px 0 0">Inventaire des couches publiques du SPW au ${WAL.date}, actualisé chaque mois.</p></div>
+   <div class="card"><div class="card-h"><h3>Mes parcelles</h3><a class="small" href="#parcelles">Gérer</a></div>
+    ${ks.length?`<table id="dashOpps">${ks.slice(0,6).map(k=>{const p=P.find(q=>q.k===k);return `<tr class="click" data-i="${p.i}"><td>${esc(ref(k))}</td><td><span class="badge st-todo plain">${esc(o[k].statut)}</span></td><td class="n">${m2(p.A)}</td></tr>`;}).join('')}</table>`:`<p class="small muted" style="margin:0">Aucune pour l'instant. Enregistrez une parcelle depuis sa fiche.</p>`}</div>
+  </div>
+ </div>
+ <div class="card flush" style="margin-top:16px"><div class="card-h"><h3>État des modules</h3><a class="small" href="#parametres">Sources et paramètres</a></div><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Module</th><th>Statut</th><th>Détail</th></tr></thead><tbody>${MODS.map(([t,c,st,d])=>`<tr><td style="font-weight:500;color:var(--navy)">${t}</td><td><span class="badge ${c}">${st}</span></td><td class="muted">${d}</td></tr>`).join('')}</tbody></table></div></div>`;
+ const go=e=>{const tr=e.target.closest('tr[data-i]');if(tr){pick(+tr.dataset.i);location.hash='analyse';}};
+ $('#topTable').onclick=go;if($('#dashOpps'))$('#dashOpps').onclick=go;
+}
+
+/* ---------- analyses urbanistiques ---------- */
+let anaMode='zone',liveQ='';
+function viewAna(){
+ const el=$('#anaV');
+ el.innerHTML=head('Analyses urbanistiques','Ce que les règles disent d\'une parcelle, avec la source de chaque constat.',`<div class="seg" id="anaSeg"><button data-m="zone" class="${anaMode==='zone'?'on':''}">Parcelle de la zone test</button><button data-m="live" class="${anaMode==='live'?'on':''}">Toute la Wallonie, en direct</button></div>`)+`<div id="anaBody"></div>`;
+ $('#anaSeg').onclick=e=>{const b=e.target.closest('[data-m]');if(b){anaMode=b.dataset.m;viewAna();}};
+ if(anaMode==='live')viewLive();else viewFiche();
+}
 function viewFiche(){
- const el=$('#fiche');if(needSel(el,'ouvrir sa fiche'))return;const p=P[sel],u=urban(p);
- const nbs=p.nb.map(i=>P[i]).filter(Boolean);
- const mini=`<svg viewBox="0 0 10 10" id="ficheMap" style="width:100%;height:280px;background:var(--bg);border-radius:8px"></svg>`;
- el.innerHTML=`<div class="row" style="justify-content:space-between"><div><p class="muted small" style="margin:0">Fiche parcellaire · ${esc(DIVS[p.k.slice(0,5)]||'Division '+p.k.slice(0,5))}</p><h1 style="margin:2px 0 4px">${esc(ref(p.k))} <span class="muted" style="font-size:.5em;font-weight:500">${esc(p.k)}</span></h1>
- <p style="margin:0">${p.adr.length?esc(p.adr.join(' · ')):'Pas d\'adresse ICAR sur la parcelle'} · <b>${m2(p.A)}</b> · score ${p.score}/100</p></div>
- <div class="row"><button onclick="saveOpp(${p.i})">Enregistrer l'opportunité</button><button class="ghost" onclick="location.hash='simulateur'">Simuler</button><button class="ghost" onclick="copyFiche()">Copier la fiche</button></div></div>
- <div class="grid2" style="margin-top:16px">
-  <div class="panel"><h3>Identification <span class="badge st-ok">Données réelles</span></h3>${mini}
-   <table style="margin-top:10px"><tr><th>Référence CaPaKey</th><td>${esc(p.k)}</td></tr><tr><th>Superficie graphique</th><td class="n">${m2(p.A)}</td></tr><tr><th>Rectangle englobant</th><td class="n">${p.dim[0]} × ${p.dim[1]} m</td></tr><tr><th>Périmètre</th><td class="n">${fmt(p.per)} m</td></tr>
-   <tr><th>Bâtiments cadastraux</th><td class="n">${p.nbld} · ${m2(p.built)} au sol (${pct(p.bratio)})</td></tr><tr><th>Façade sur domaine non cadastré</th><td class="n">${p.front?p.front+' m (estimation)':'non détectée'}</td></tr>
-   <tr><th>Parcelles mitoyennes</th><td>${nbs.length?nbs.map(n=>`<a href="#parcelle" onclick="pick(${n.i})">${esc(ref(n.k))}</a>`).join(', '):'–'}</td></tr></table>
-   <p class="small muted">Superficie calculée sur le plan parcellaire (pas la contenance de la matrice cadastrale). Photo aérienne : <a href="https://bdes.spw.wallonie.be/carte#IDPARCELLE=${esc(p.k)}" rel="noopener">voir la parcelle sur la carte du SPW</a>.</p></div>
-  <div class="panel"><h3>Synthèse urbanistique</h3><p class="small muted">Chaque point cite sa source. Rien n'est déduit au-delà de ce que disent les couches régionales.</p>
-   <div class="grid2" style="gap:12px">
-    <div class="cat c1"><b>Autorisé par les règles applicables</b><ul>${u.c1.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Rien d\'établi</li>'}</ul></div>
-    <div class="cat c2"><b>Envisageable sous réserve d'instruction</b><ul>${u.c2.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Aucune réserve détectée</li>'}</ul></div>
-    <div class="cat c3"><b>Dérogation ou modification nécessaire</b><ul>${u.c3.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Aucune détectée</li>'}</ul></div>
-    <div class="cat c4"><b>À confirmer par la commune</b><ul>${u.c4.map(x=>`<li>${x}</li>`).join('')}</ul></div>
-   </div></div>
+ const el=$('#anaBody');if(sel==null){el.innerHTML=`<div class="card empty">${ic('pin')}<h3>Aucune parcelle sélectionnée</h3><p>Choisissez une parcelle sur la carte, ou passez en recherche sur toute la Wallonie.</p><a class="btn" href="#carte">Ouvrir la carte</a></div>`;return;}
+ const p=P[sel],u=urban(p);const nbs=p.nb.map(i=>P[i]).filter(Boolean);
+ el.innerHTML=`<div class="card" style="margin-bottom:16px"><div class="row between"><div><p class="eyebrow">${esc(DIVS[p.k.slice(0,5)]||'Division '+p.k.slice(0,5))}</p><h2 style="margin:0">Parcelle ${esc(ref(p.k))} <span class="faint" style="font-size:14px;font-weight:400">${esc(p.k)}</span></h2>
+ <p class="small muted" style="margin:4px 0 0">${p.adr.length?esc(p.adr.join(' · ')):'Pas d\'adresse ICAR sur la parcelle'}</p></div>
+ <div class="row"><button class="ghost" onclick="copyFiche()">${ic('copy')}Copier</button><button class="ghost" onclick="location.hash='simulateur'">${ic('blocks')}Simuler</button><button onclick="saveOpp(${p.i})">${ic('book')}Enregistrer</button></div></div>
+ <div class="kpis" style="margin-top:16px">${[['Superficie',m2(p.A)],['Emprise bâtie',`${m2(p.built)}`],['Façade estimée',p.front?p.front+' m':'—'],['Score',`${p.score} / 100`]].map(([l,v])=>`<div class="kpi" style="box-shadow:none;background:var(--subtle);border-color:transparent"><div class="l">${l}</div><div class="v" style="font-size:20px">${v}</div></div>`).join('')}</div></div>
+ <div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Synthèse urbanistique</h3><span class="badge st-ok">Données régionales réelles</span></div><p class="small muted">Chaque point cite sa source. Rien n'est déduit au-delà de ce que disent les couches régionales.</p>
+  <div class="cats">
+   <div class="cat c1"><b>Autorisé par les règles applicables</b><ul>${u.c1.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Rien d\'établi</li>'}</ul></div>
+   <div class="cat c2"><b>Envisageable sous réserve</b><ul>${u.c2.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Aucune réserve détectée</li>'}</ul></div>
+   <div class="cat c3"><b>Dérogation ou procédure nécessaire</b><ul>${u.c3.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Aucune détectée</li>'}</ul></div>
+   <div class="cat c4"><b>À confirmer par la commune</b><ul>${u.c4.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+  </div></div>
+ <div class="grid2">
+  <div class="card"><h3>Identification</h3><svg viewBox="0 0 10 10" id="ficheMap" class="mini-map" role="img" aria-label="Plan de la parcelle et de ses voisines"></svg>
+   <table class="kv" style="margin-top:12px"><tr><th>Référence CaPaKey</th><td>${esc(p.k)}</td></tr><tr><th>Superficie graphique</th><td class="n">${m2(p.A)}</td></tr><tr><th>Rectangle englobant</th><td class="n">${p.dim[0]} × ${p.dim[1]} m</td></tr><tr><th>Périmètre</th><td class="n">${fmt(p.per)} m</td></tr>
+   <tr><th>Bâtiments cadastraux</th><td class="n">${p.nbld} · ${m2(p.built)} (${pct(p.bratio)})</td></tr><tr><th>Façade sur domaine non cadastré</th><td class="n">${p.front?p.front+' m (estimation)':'non détectée'}</td></tr>
+   <tr><th>Parcelles mitoyennes</th><td>${nbs.length?nbs.map(n=>`<a href="#analyse" onclick="pick(${n.i});viewAnaNow()">${esc(ref(n.k))}</a>`).join(', '):'—'}</td></tr></table>
+   <p class="xs faint" style="margin:10px 0 0">Superficie calculée sur le plan parcellaire, pas la contenance de la matrice cadastrale. <a href="https://bdes.spw.wallonie.be/carte#IDPARCELLE=${esc(p.k)}" rel="noopener" target="_blank">Voir la parcelle sur la carte du SPW</a>.</p></div>
+  <div class="card"><h3>Les 10 points de l'analyse</h3><div class="scroll"><table class="stack"><thead><tr><th>Point</th><th>Statut</th><th>Constat</th></tr></thead><tbody>${tenPoints(p).map(r=>`<tr><td style="font-weight:500">${r[0]}</td><td>${r[1]}</td><td class="muted">${r[2]}</td></tr>`).join('')}</tbody></table></div></div>
  </div>
  <div class="grid2" style="margin-top:16px">
-  <div class="panel"><h3>Les 10 points de l'analyse</h3><div class="scroll"><table class="stack"><thead><tr><th>Point</th><th>Statut</th><th>Constat</th></tr></thead><tbody>${tenPoints(p).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel"><h3>Score de prospection : ${p.score}/100</h3><table>${p.parts.map(([l,v])=>`<tr><td>${esc(l)}</td><td class="n ${v<0?'neg':'pos'}">${v>0?'+':''}${v}</td></tr>`).join('')}</table>
-   <h3 style="margin-top:16px">Questions à poser au service urbanisme</h3><ol>${questions(p).map(q=>`<li>${esc(q)}</li>`).join('')}</ol></div>
+  <div class="card"><div class="card-h"><h3>Score de prospection</h3>${scoreBar(p.score)}</div><table>${p.parts.map(([l,v])=>`<tr><td>${esc(l)}</td><td class="n ${v<0?'neg':'pos'}">${v>0?'+':''}${v}</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Questions pour le service urbanisme</h3><ol style="margin:0;padding-left:20px">${questions(p).map(q=>`<li style="margin-bottom:8px">${esc(q)}</li>`).join('')}</ol></div>
  </div>
- <div class="grid2" style="margin-top:16px">
-  <div class="panel"><h3>Environnement immédiat <span class="badge st-todo">À venir</span></h3><p class="small">Typologie et hauteur du bâti voisin (LiDAR Wallonie), arrêts de bus TEC, commerces et équipements. Les couches existent côté SPW (par exemple les arrêts TEC dans le service Mobilité) mais ne sont pas encore branchées.</p></div>
-  <div class="panel"><h3>Sources consultées</h3><ul class="small">
-   <li>Plan parcellaire cadastral et bâtiments : AGDP, service CADMAP_2025_PARCELLES (SPW)</li><li>Plan de secteur, zones d'affectation : service PDS (SPW)</li><li>Aléa d'inondation : service ALEA_INOND (SPW)</li><li>SOL et anciens PCA, guides communaux, permis d'urbanisation, centralités : services SOL, GCU, LOT, CENTRALITES (SPW)</li><li>État des sols : BDES_INVENTAIRE (SPW)</li><li>Adresses : ICAR (SPW)</li><li>Patrimoine classé et zones de protection : interrogés, aucun objet dans la zone test</li></ul>
-   <p class="small muted">Extraction du ${esc(fmtDate(D.m.ex))}. Données fournies à titre indicatif par le SPW ; seul un certificat d'urbanisme engage la commune.</p></div>
- </div>`;
+ <div class="card" style="margin-top:16px"><h3>Sources consultées</h3><p class="small muted" style="margin:0">Plan parcellaire et bâtiments (CADMAP_2025), plan de secteur (PDS), aléa d'inondation (ALEA_INOND), SOL et anciens PCA, guides communaux, permis d'urbanisation, centralités (SOL, GCU, LOT, CENTRALITES), état des sols (BDES), adresses (ICAR). Service public de Wallonie, extraction du ${esc(fmtDate(D.m.ex))}. Données indicatives ; seul un certificat d'urbanisme engage la commune.</p></div>`;
  const fm=$('#ficheMap');const sh=[p,...nbs];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of sh)for(const[x,y]of q.rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,D.m.h-y);y1=Math.max(y1,D.m.h-y);}
  const pad=10;fm.setAttribute('viewBox',`${x0-pad} ${y0-pad} ${x1-x0+2*pad} ${y1-y0+2*pad}`);
- fm.innerHTML=`<g fill="var(--bld)" fill-opacity=".7">${D.B.map(r=>`<path d="${pathOf(r.map(e=>dec(e,1)))}"/>`).join('')}</g>`+nbs.map(n=>`<path d="${pathOf(n.rings)}" fill="none" stroke="var(--mute)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')+`<path d="${pathOf(p.rings)}" fill="var(--brick)" fill-opacity=".18" stroke="var(--brick)" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+ fm.innerHTML=`<g fill="var(--bld)">${D.B.map(r=>`<path d="${pathOf(r.map(e=>dec(e,1)))}"/>`).join('')}</g>`+nbs.map(n=>`<path d="${pathOf(n.rings)}" fill="none" stroke="var(--parcel)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')+`<path d="${pathOf(p.rings)}" fill="rgba(61,107,152,.12)" stroke="var(--blue-600)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`;
 }
-window.pick=i=>{sel=i;store.set('solum-sel',P[i].k);};
-window.copyFiche=async()=>{const p=P[sel],u=urban(p);const strip=s=>s.replace(/<[^>]+>/g,'');const t=[`Fiche parcellaire ${ref(p.k)} (${p.k})`,`Superficie ${m2(p.A)} · bâti ${m2(p.built)} · façade ${p.front||'non détectée'} m`,`Autorisé : ${u.c1.map(strip).join(' | ')||'–'}`,`Sous réserve : ${u.c2.map(strip).join(' | ')||'–'}`,`Dérogation : ${u.c3.map(strip).join(' | ')||'–'}`,`À confirmer : ${u.c4.map(strip).join(' | ')}`,`Questions : ${questions(p).join(' | ')}`,`Source : SPW, extraction ${fmtDate(D.m.ex)}`].join('\n');try{await navigator.clipboard.writeText(t);toast('Fiche copiée');}catch(e){toast('Copie refusée par le navigateur');}};
+window.viewAnaNow=()=>{anaMode='zone';viewAna();};
+const LCAT={autorise:['Autorisé','st-ok'],possible:['Possible sous réserve','st-ok'],derogation:['Dérogation probable','st-bad'],confirmer:['À confirmer','st-check']};
+function viewLive(){
+ const el=$('#anaBody');
+ el.innerHTML=`<div class="card" style="margin-bottom:16px"><form id="lf" class="row" style="flex-wrap:nowrap"><div style="position:relative;flex:1"><svg class="i" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute)"><use href="#i-search"/></svg><input id="lq" style="padding-left:38px;height:42px" placeholder="92322D0015/00_000 ou Rue du Palais 5, Verviers" value="${esc(liveQ)}" autocomplete="off"></div><button style="height:42px">Analyser</button></form>
+ <p class="xs faint" style="margin:8px 0 0">Interroge en direct les services publics du SPW pour n'importe quelle parcelle wallonne. CaPaKey au format 92322D0015/00_000, ou adresse : rue, numéro, commune ou code postal.</p></div><div id="lout"></div>`;
+ $('#lf').onsubmit=e=>{e.preventDefault();liveQ=$('#lq').value.trim();if(liveQ)runLive(liveQ);};
+ if(liveQ)runLive(liveQ);
+}
+let SPW=null;
+async function spw(){return SPW||(SPW=await import('./js/spw.js'));}
+function liveBusy(t){const o=$('#lout');if(o)o.innerHTML=`<div class="card"><p class="small muted" style="margin:0 0 8px">${esc(t)}</p><div class="skel" style="width:40%"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:78%"></div></div>`;}
+function liveFail(t){const o=$('#lout');if(o)o.innerHTML=`<div class="alert bad">${esc(t)}</div>`;}
+async function runLive(q){
+ try{const S=await spw();
+  if(S.isCapakey(q)){liveBusy('Recherche de la parcelle dans le plan parcellaire du SPW…');const p=await S.parcelByCapakey(q);if(!p)return liveFail(`Aucune parcelle ${q} dans le plan parcellaire cadastral 2025 du SPW.`);return liveShow(p);}
+  liveBusy('Recherche de l\'adresse dans ICAR…');const adr=await S.searchAddress(q);
+  if(!adr.length)return liveFail('Aucune adresse trouvée dans ICAR. Vérifiez la rue, le numéro et la commune.');
+  if(adr.length===1)return livePick(adr[0]);
+  $('#lout').innerHTML=`<div class="card"><h3>${adr.length} adresses trouvées</h3><ul class="res">${adr.map((a,i)=>`<li data-i="${i}"><span>${esc(a.RUE_NM)} ${esc(a.ADR_NUMERO)}${a.ADR_BTE?' bte '+esc(a.ADR_BTE):''}</span><span class="faint small">${esc(a.CODE_POSTAL)} ${esc(a.COM_NM)}</span></li>`).join('')}</ul></div>`;
+  $('#lout').querySelector('.res').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)livePick(adr[+li.dataset.i]);};
+ }catch(e){liveFail('Le service du SPW n\'a pas répondu ('+e.message+'). La recherche en direct fonctionne une fois le site en ligne avec son relais.');}
+}
+async function livePick(a){const S=await spw();liveBusy('Recherche de la parcelle sous l\'adresse…');const p=await S.parcelAtPoint(a.x,a.y);if(!p)return liveFail('Le point d\'adresse ne tombe sur aucune parcelle cadastrée (souvent en voirie). Essayez avec la CaPaKey.');liveShow(p,a);}
+async function liveShow(p,adr){
+ const S=await spw();liveBusy('Interrogation de 14 couches du SPW…');
+ const an=await S.analyseParcel(p);const items=S.resume(an);const a=p.attributes,c=an.couches;const com=(c.communes&&c.communes.objets[0])||{};
+ $('#lout').innerHTML=`<div class="card" style="margin-bottom:16px"><p class="eyebrow">${esc(com.NOM||a.NOM_COMMUNE||'')}${com.INS?' · INS '+esc(com.INS):''}</p><h2 style="margin:0">Parcelle ${esc(a.CAPAKEY)}</h2>
+  ${adr?`<p class="small muted" style="margin:4px 0 0">${esc(adr.RUE_NM)} ${esc(adr.ADR_NUMERO)}, ${esc(adr.CODE_POSTAL)} ${esc(adr.COM_NM)}</p>`:''}
+  <div class="kpis" style="margin-top:16px">${[['Superficie calculée',m2(an.surface_calculee_m2)],['Division',esc(a.DIV_NOM||'—')],['Section',esc(a.SECT||'—')],['Constats sourcés',items.length]].map(([l,v])=>`<div class="kpi" style="box-shadow:none;background:var(--subtle);border-color:transparent"><div class="l">${l}</div><div class="v" style="font-size:20px">${v}</div></div>`).join('')}</div>
+  <p class="xs faint" style="margin:10px 0 0">Surface calculée sur le plan parcellaire (CadMap 2025), pas la contenance légale. Requête du ${new Date(an.date_requete).toLocaleString('fr-BE')}.</p></div>
+ <div class="card"><div class="card-h"><h3>Ce que disent les couches officielles</h3><span class="badge st-ok">SPW, en direct</span></div>
+  <ul class="items">${items.map(i=>`<li><span><span class="badge ${LCAT[i.cat][1]}">${LCAT[i.cat][0]}</span></span><span>${esc(i.texte)} <a href="${esc(safeUrl(i.source))}" target="_blank" rel="noopener">Source</a></span></li>`).join('')||'<li><span></span><span class="muted">Aucun élément trouvé.</span></li>'}</ul>
+  <p class="xs faint" style="margin:12px 0 0">Une couche est retenue dès qu'elle touche la parcelle, y compris en limite. Le plan de secteur est réglementaire ; guides et schémas communaux sont indicatifs au sens du CoDT. Rien n'est classé « Autorisé » sans lecture des prescriptions et confirmation communale.</p>
+  ${an.erreurs.length?`<div class="alert warn" style="margin-top:12px">Couches indisponibles : ${an.erreurs.map(e=>esc(S.NOMS[e.couche]||e.couche)).join(', ')}. Elles ne sont pas remplacées par des valeurs par défaut.</div>`:''}</div>`;
+}
 
-function hypInputs(keys){return `<div class="hyp">${keys.map(k=>`<div><label for="h-${k}">${HL[k][0]} <span class="muted">(${HL[k][1]})</span></label><input id="h-${k}" data-h="${k}" type="number" step="any" value="${PCT.has(k)?+(HYP[k]*100).toFixed(2):HYP[k]}"></div>`).join('')}</div>`;}
+/* ---------- copie, sélection, opportunités ---------- */
+window.pick=i=>{sel=i;store.set('solum-sel',P[i].k);chip();};
+window.copyFiche=async()=>{const p=P[sel],u=urban(p);const strip=s=>s.replace(/<[^>]+>/g,'');const t=[`Fiche parcellaire ${ref(p.k)} (${p.k})`,`Superficie ${m2(p.A)} · bâti ${m2(p.built)} · façade ${p.front||'non détectée'} m`,`Autorisé : ${u.c1.map(strip).join(' | ')||'–'}`,`Sous réserve : ${u.c2.map(strip).join(' | ')||'–'}`,`Dérogation : ${u.c3.map(strip).join(' | ')||'–'}`,`À confirmer : ${u.c4.map(strip).join(' | ')}`,`Questions : ${questions(p).join(' | ')}`,`Source : SPW, extraction ${fmtDate(D.m.ex)}`].join('\n');try{await navigator.clipboard.writeText(t);toast('Fiche copiée');}catch(e){toast('Copie refusée par le navigateur');}};
+const STATUTS=['Repérée','Visitée','Contact propriétaire','Offre','Abandonnée'];
+window.saveOpp=i=>{const o=store.get('solum-opps',{});const k=P[i].k;if(!o[k])o[k]={statut:'Repérée',note:'',date:new Date().toISOString().slice(0,10)};store.set('solum-opps',o);toast('Parcelle enregistrée');};
+function bestOf(p){const S=scenarios(p);return Object.values(S).map(v=>({v,r:bilan(v,'ca')})).filter(x=>x.r&&x.r.L>0).sort((a,b)=>b.r.L-a.r.L)[0];}
+
+/* ---------- hypothèses ---------- */
+function hypInputs(keys){return `<div class="hyp">${keys.map(k=>`<div><label for="h-${k}">${HL[k][0]} <span class="faint">&nbsp;${HL[k][1]}</span></label><input id="h-${k}" data-h="${k}" type="number" step="any" value="${PCT.has(k)?+(HYP[k]*100).toFixed(2):HYP[k]}"></div>`).join('')}</div>`;}
 function bindHyp(root,cb){root.querySelectorAll('[data-h]').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.h;const v=parseFloat(inp.value);if(!Number.isFinite(v))return;HYP[k]=PCT.has(k)?v/100:v;store.set('solum-hyp',HYP);cb();});}
+const demoNote=`<div class="alert warn" style="margin-bottom:16px"><span><b>Hypothèses de démonstration.</b> Les coûts et prix par défaut ne sont pas sourcés : remplacez-les par vos ratios dans Paramètres. Ils sont gardés dans ce navigateur.</span></div>`;
+
+/* ---------- simulations ---------- */
 function viewSimu(){
- const el=$('#simu');if(needSel(el,'simuler un projet'))return;const p=P[sel];
- el.innerHTML=`<p class="muted small" style="margin:0">Simulateur · ${esc(ref(p.k))} · ${m2(p.A)} dont ${m2(Math.round(p.A*p.hab))} en zone d'habitat</p><h1>Quatre façons de développer cette parcelle</h1>
- <p class="small"><span class="badge st-demo">Hypothèses de démonstration</span> Les valeurs par défaut ne sont pas issues de données sourcées : remplace-les par tes ratios et tes prix. Elles sont gardées dans ce navigateur.</p>
- <div class="grid2" id="scCards" style="margin:14px 0"></div>
- <div class="panel"><div class="row" style="justify-content:space-between"><h3>Hypothèses</h3><button class="ghost" id="hReset">Revenir aux valeurs de démonstration</button></div>
-  <h3 class="muted" style="font-size:15px;margin-top:10px">A · Maisons</h3>${hypInputs(['maisonSBP','maisonLotMin','maisonFacade','ratioHabMaison'])}
-  <h3 class="muted" style="font-size:15px;margin-top:14px">B · Appartements</h3>${hypInputs(['empriseB','niveauxB','ratioHabB','surfAppart','parkRatio'])}
-  <h3 class="muted" style="font-size:15px;margin-top:14px">C · Lots à bâtir</h3>${hypInputs(['lotMin','voirie'])}
-  <h3 class="muted" style="font-size:15px;margin-top:14px">D · Transformation</h3>${hypInputs(['nivExist','surfLogReno'])}
+ const el=$('#simu');if(needSel(el,'Simulations immobilières','simuler un projet'))return;const p=P[sel];
+ el.innerHTML=head('Simulations immobilières',`Parcelle ${esc(ref(p.k))} · ${m2(p.A)} dont ${m2(Math.round(p.A*p.hab))} en zone d'habitat`,`<a class="btn" href="#bilan">${ic('chart')}Voir le bilan</a>`)+demoNote+
+ `<div class="grid2" id="scCards" style="margin-bottom:16px"></div>
+ <div class="card"><div class="card-h"><h3>Hypothèses de programme</h3><button class="ghost sm" id="hReset">Valeurs de démonstration</button></div>
+  <p class="group-t">A · Maisons</p>${hypInputs(['maisonSBP','maisonLotMin','maisonFacade','ratioHabMaison'])}
+  <p class="group-t">B · Appartements</p>${hypInputs(['empriseB','niveauxB','ratioHabB','surfAppart','parkRatio'])}
+  <p class="group-t">C · Lots à bâtir</p>${hypInputs(['lotMin','voirie'])}
+  <p class="group-t">D · Transformation</p>${hypInputs(['nivExist','surfLogReno'])}
  </div>`;
- const draw=()=>{const s=scenarios(p);$('#scCards').innerHTML=Object.entries(s).map(([k,v])=>`<div class="panel"><p class="muted small" style="margin:0">Scénario ${k}</p><h3>${v.nom}</h3>${v.na?`<p class="muted">${v.na}</p>`:`<div class="big">${v.n} <span style="font-size:.45em;font-weight:500">${v.unit}</span></div>
-  <table class="small" style="margin-top:8px">${v.sbp?`<tr><th>Surface de plancher</th><td class="n">${m2(Math.round(v.sbp))}</td></tr><tr><th>Surface habitable</th><td class="n">${m2(Math.round(v.shab))}</td></tr>`:''}${v.lotM2?`<tr><th>Terrain par unité</th><td class="n">${m2(v.lotM2)}</td></tr>`:''}<tr><th>CA estimé (HTVA)</th><td class="n">${eur(v.ca)}</td></tr></table>
-  <ul class="small">${v.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`}</div>`).join('');};
- bindHyp(el,draw);draw();$('#hReset').onclick=()=>{HYP=Object.assign({},H0);store.set('solum-hyp',{});viewSimu();};
+ const draw=()=>{const s=scenarios(p);const maxCa=Math.max(...Object.values(s).map(v=>v.ca||0),1);
+  $('#scCards').innerHTML=Object.entries(s).map(([k,v])=>`<div class="card"><div class="card-h"><div><p class="eyebrow">Scénario ${k}</p><h3>${v.nom}</h3></div>${v.na?'<span class="badge st-todo">Sans objet</span>':''}</div>${v.na?`<p class="muted small" style="margin:0">${v.na}</p>`:`<div class="big">${v.n} <span style="font-size:15px;font-weight:500;color:var(--text-2)">${v.unit}</span></div>
+  <div style="margin:12px 0 4px" class="bars"><span style="width:${(v.ca/maxCa*100).toFixed(1)}%;background:var(--blue)"></span></div><p class="xs faint" style="margin:0 0 10px">Chiffre d'affaires relatif aux autres scénarios</p>
+  <table class="kv">${v.sbp?`<tr><th>Surface de plancher</th><td class="n">${m2(Math.round(v.sbp))}</td></tr><tr><th>Surface habitable</th><td class="n">${m2(Math.round(v.shab))}</td></tr>`:''}${v.lotM2?`<tr><th>Terrain par unité</th><td class="n">${m2(v.lotM2)}</td></tr>`:''}<tr><th>CA estimé HTVA</th><td class="n">${eur(v.ca)}</td></tr></table>
+  <ul class="small muted" style="margin:10px 0 0;padding-left:18px">${v.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`}</div>`).join('');};
+ bindHyp(el,draw);draw();$('#hReset').onclick=()=>{HYP=Object.assign({},H0);store.set('solum-hyp',{});viewSimu();toast('Valeurs de démonstration rétablies');};
 }
+
+/* ---------- bilan financier ---------- */
 let curSc='B',curM='ca',dC=0,dP=0;
 function viewBilan(){
- const el=$('#bilanV');if(needSel(el,'établir son bilan'))return;const p=P[sel];
- el.innerHTML=`<p class="muted small" style="margin:0">Bilan promoteur · ${esc(ref(p.k))} · ${m2(p.A)}</p><h1>Prix maximum d'acquisition du terrain</h1>
- <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="tabs" id="scTabs"></div><div style="width:min(100%,320px)"><label for="mSel">Méthode de calcul</label><select id="mSel">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===curM?'selected':''}>${v}</option>`).join('')}</select></div></div>
- <div class="grid2"><div class="panel" id="bRes"></div><div class="panel"><h3>Simulation en direct</h3>
-  <label for="dC">Coûts de construction : <b id="dCv"></b></label><input type="range" id="dC" min="-20" max="30" step="1" value="${dC*100}">
-  <label for="dP" style="margin-top:8px">Prix de vente : <b id="dPv"></b></label><input type="range" id="dP" min="-20" max="20" step="1" value="${dP*100}">
-  <h3 style="margin-top:14px">Sensibilité du prix maximum</h3><div class="scroll"><table class="sens" id="sens"></table></div>
-  <p class="small muted">Lignes : variation des coûts. Colonnes : variation des prix de vente. Case encadrée : hypothèses actuelles.</p></div></div>
- <div class="panel" style="margin-top:16px"><h3>Comparaison des scénarios (${esc(METHODS[curM])})</h3><div class="scroll"><table id="cmp"></table></div></div>
- <div class="panel" style="margin-top:16px"><h3>Hypothèses financières <span class="badge st-demo">Démonstration</span></h3>
-  <p class="small muted">Prix et coûts par défaut non sourcés, à remplacer par tes données. Fiscalité : vérifie le régime de chaque opération avec ton notaire ou ton fiscaliste ; l'outil n'applique pas de régime unique.</p>
-  <h3 class="muted" style="font-size:15px">Prix et coûts</h3>${hypInputs(['prixMaison','coutMaison','prixAppart','coutAppart','prixPark','coutPark','prixLot','viabLot','coutVoirie','prixReno','coutReno','coutDemo'])}
-  <h3 class="muted" style="font-size:15px;margin-top:14px">Frais d'opération</h3>${hypInputs(['hon','etudes','assur','impr','admin','comm','taux','duree','tirage'])}
-  <h3 class="muted" style="font-size:15px;margin-top:14px">Acquisition, fiscalité et marge</h3>${hypInputs(['droits','fraisActe','tva','margeCA','margeCout','roe','fondsPropres','margeAbs'])}</div>`;
+ const el=$('#bilanV');if(needSel(el,'Bilans financiers','établir son bilan'))return;const p=P[sel];
+ el.innerHTML=head('Bilan promoteur',`Parcelle ${esc(ref(p.k))} · ${m2(p.A)}`,`<div style="width:min(100%,300px)"><select id="mSel" aria-label="Méthode de calcul">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===curM?'selected':''}>${v}</option>`).join('')}</select></div>`)+demoNote+
+ `<div class="tabs" id="scTabs" style="margin-bottom:16px"></div>
+ <div class="split split-b">
+  <div class="stack-v"><div class="hero-price" id="hero"></div><div class="kpis kpi-2" id="bK"></div>
+   <div class="card"><div class="card-h"><h3>Décomposition du coût de revient</h3></div><div class="bars" id="bBar" style="height:12px"></div><div class="leg" id="bLeg"></div>
+    <table class="kv" id="bTab" style="margin-top:14px"></table><p class="xs faint" id="bFisc" style="margin:10px 0"></p><div class="formula" id="bForm"></div></div></div>
+  <div class="stack-v"><div class="card"><h3>Simulation en direct</h3>
+    <div class="field"><label for="dC">Coûts de construction <b id="dCv"></b></label><input type="range" id="dC" min="-20" max="30" step="1" value="${dC*100}"></div>
+    <div class="field"><label for="dP">Prix de vente <b id="dPv"></b></label><input type="range" id="dP" min="-20" max="20" step="1" value="${dP*100}"></div></div>
+   <div class="card"><h3>Sensibilité du prix maximum</h3><div class="scroll"><table class="sens" id="sens"></table></div><p class="xs faint" style="margin:8px 0 0">En milliers d'euros. Lignes : coûts. Colonnes : prix de vente. Case encadrée : hypothèses actuelles.</p></div></div>
+ </div>
+ <div class="card flush" style="margin-top:16px"><div class="card-h"><h3>Comparaison des scénarios</h3><span class="small faint">${esc(METHODS[curM])}</span></div><div class="scroll" style="margin-top:8px"><table class="stack" id="cmp"></table></div></div>`;
+ const COL=['#25364A','#7FA9D1','#B9CFE6','#8EAF9B','#E3D9C6'];
  const draw=()=>{
   const S=scenarios(p);if(!S[curSc]?.n)curSc=Object.keys(S).find(k=>S[k].n)||'B';
   $('#scTabs').innerHTML=Object.entries(S).map(([k,v])=>`<button class="${k===curSc?'on':''}" data-sc="${k}" ${v.n?'':'disabled'}>${k} · ${v.nom}</button>`).join('');
-  $('#dCv').textContent=(dC>0?'+':'')+Math.round(dC*100)+' %';$('#dPv').textContent=(dP>0?'+':'')+Math.round(dP*100)+' %';
+  $('#dCv').textContent=(dC>0?'+':'')+Math.round(dC*100)+' %';$('#dPv').textContent=(dP>0?'+':'')+Math.round(dP*100)+' %';rangeFill($('#dC'));rangeFill($('#dP'));
   const sc=S[curSc],b=bilan(sc,curM,HYP,dC,dP);
-  if(!b){$('#bRes').innerHTML='<p class="muted">Scénario sans objet.</p>';return;}
-  const viable=b.L>0;
-  $('#bRes').innerHTML=`<p class="muted small" style="margin:0">${esc(sc.nom)} · ${sc.n} ${sc.unit} · ${esc(b.margeTxt)}</p>
-   <div class="big ${viable?'':'neg'}">${viable?eur(b.L):'Non viable'}</div><p style="margin:2px 0 10px">${viable?`prix vendeur maximum, soit ${eur(b.L/p.A)}/m² de parcelle. Avec droits et frais : ${eur(b.L*b.kd)}.`:`Avec ces hypothèses, l'opération ne dégage pas la marge visée même avec un terrain gratuit (manque ${eur(-b.L*b.kd*b.kf)}).`}</p>
-   <table class="small"><tr><th>Chiffre d'affaires HTVA</th><td class="n">${eur(b.ca)}</td></tr><tr><th>Construction, viabilisation, démolition</th><td class="n">${eur(b.constr)}</td></tr>
+  if(!b){$('#hero').innerHTML='<p class="muted">Scénario sans objet.</p>';return;}
+  const viable=b.L>0,land=Math.max(b.L,0);
+  $('#hero').innerHTML=`<p class="eyebrow">Prix maximum d'acquisition du terrain</p><div class="big ${viable?'':'neg'}" id="heroV">${viable?eur(b.L):'Non viable'}</div>
+   <p class="small muted" style="margin:6px 0 0">${viable?`Prix vendeur, hors droits et frais · ${esc(sc.nom)}, ${sc.n} ${sc.unit} · ${esc(b.margeTxt)}`:`L'opération ne dégage pas la marge visée même avec un terrain gratuit : il manque ${eur(-b.L*b.kd*b.kf)}.`}</p>
+   ${viable?`<div class="sub"><div>Par m² de parcelle<b>${eur(b.L/p.A)}</b></div><div>Avec droits et frais d'acte<b>${eur(b.L*b.kd)}</b></div><div>Par unité produite<b>${eur(b.L/sc.n)}</b></div></div>`:''}`;
+  if(viable)tween($('#heroV'),b.L,eur);
+  const roi=b.marge/b.PR;
+  $('#bK').innerHTML=[['Chiffre d\'affaires HTVA',b.ca,eur,''],['Coût global',b.PR,eur,''],['Marge prévisionnelle',b.marge,eur,b.marge>0?'pos':'neg'],['Rentabilité sur coût',roi,v=>pct(v),roi>0?'pos':'neg']].map(([l,v,f,c],i)=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v" data-k="${i}">${f(v)}</div></div>`).join('');
+  const parts=[['Construction',b.constr],['Honoraires, études, taxes',b.fees.hon+b.fees.etudes+b.fees.assur+b.fees.admin+b.fees.impr],['Commercialisation',b.fees.comm],['Financement',b.fin+b.finL],['Terrain, droits et frais',land+b.acq]];const tot=parts.reduce((t,[,v])=>t+v,0)||1;
+  $('#bBar').innerHTML=parts.map(([l,v],i)=>`<span title="${l}" style="width:${(v/tot*100).toFixed(2)}%;background:${COL[i]}"></span>`).join('');
+  $('#bLeg').innerHTML=parts.map(([l,v],i)=>`<span><i style="background:${COL[i]}"></i>${l} · ${pct(v/tot)}</span>`).join('');
+  $('#bTab').innerHTML=`<tr><th>Chiffre d'affaires HTVA</th><td class="n">${eur(b.ca)}</td></tr><tr><th>Construction, viabilisation, démolition</th><td class="n">${eur(b.constr)}</td></tr>
    <tr><th>Honoraires et études</th><td class="n">${eur(b.fees.hon+b.fees.etudes)}</td></tr><tr><th>Assurances, taxes, imprévus</th><td class="n">${eur(b.fees.assur+b.fees.admin+b.fees.impr)}</td></tr><tr><th>Commercialisation</th><td class="n">${eur(b.fees.comm)}</td></tr>
-   <tr><th>Frais financiers sur travaux</th><td class="n">${eur(b.fin)}</td></tr><tr><th>Prix du terrain (vendeur)</th><td class="n">${eur(Math.max(b.L,0))}</td></tr><tr><th>Droits d'enregistrement et frais d'acte</th><td class="n">${eur(b.acq)}</td></tr><tr><th>Portage financier du terrain</th><td class="n">${eur(b.finL)}</td></tr>
-   <tr><th>Coût de revient total</th><td class="n"><b>${eur(b.PR)}</b></td></tr><tr><th>Marge</th><td class="n"><b>${eur(b.marge)}</b> (${pct(b.marge/b.ca)} du CA)</td></tr></table>
-   <p class="small muted">${esc(sc.fisc)}.</p><div class="formula">${esc(formulaTxt(curM))}</div>`;
-  const cs=[-.05,0,.05,.10],ps=[-.10,-.05,0,.05];
-  $('#sens').innerHTML=`<tr><th></th>${ps.map(x=>`<th class="n">Prix ${x>0?'+':''}${Math.round(x*100)} %</th>`).join('')}</tr>`+cs.map(c=>`<tr><th>Coûts ${c>0?'+':''}${Math.round(c*100)} %</th>${ps.map(x=>{const r=bilan(sc,curM,HYP,dC+c,dP+x);return `<td class="${c===0&&x===0?'base':''} ${r.L<0?'neg':''}">${r.L>0?eur(r.L):'non viable'}</td>`;}).join('')}</tr>`).join('');
-  const rows=Object.entries(S).map(([k,v])=>{const r=bilan(v,curM,HYP,dC,dP);return {k,v,r};});const best=rows.filter(x=>x.r&&x.r.L>0).sort((a,b)=>b.r.L-a.r.L)[0];
-  $('#cmp').innerHTML=`<tr><th>Scénario</th><th class="n">Unités</th><th class="n">CA HTVA</th><th class="n">Coût hors terrain</th><th class="n">Prix max terrain</th><th class="n">€/m² parcelle</th></tr>`+rows.map(({k,v,r})=>`<tr class="click" data-sc="${k}"><td>${k} · ${esc(v.nom)}${best&&best.k===k?' <span class="badge st-calc">meilleur prix</span>':''}</td><td class="n">${v.n?v.n+' '+v.unit:'–'}</td><td class="n">${r?eur(r.ca):'–'}</td><td class="n">${r?eur(r.C):'–'}</td><td class="n ${r&&r.L<0?'neg':''}">${r?(r.L>0?eur(r.L):'non viable'):'sans objet'}</td><td class="n">${r&&r.L>0?eur(r.L/p.A):'–'}</td></tr>`).join('');
+   <tr><th>Frais financiers sur travaux</th><td class="n">${eur(b.fin)}</td></tr><tr><th>Prix du terrain (vendeur)</th><td class="n">${eur(land)}</td></tr><tr><th>Droits d'enregistrement et frais d'acte</th><td class="n">${eur(b.acq)}</td></tr><tr><th>Portage financier du terrain</th><td class="n">${eur(b.finL)}</td></tr>
+   <tr class="total"><th>Coût de revient total</th><td class="n">${eur(b.PR)}</td></tr><tr class="total"><th>Marge</th><td class="n">${eur(b.marge)} · ${pct(b.marge/b.ca)} du CA</td></tr>`;
+  $('#bFisc').textContent=sc.fisc+'.';$('#bForm').textContent=formulaTxt(curM);
+  const cs=[-.05,0,.05,.10],ps=[-.10,-.05,0,.05];const vals=cs.map(c=>ps.map(x=>bilan(sc,curM,HYP,dC+c,dP+x).L));const mx=Math.max(...vals.flat().map(Math.abs),1);
+  $('#sens').innerHTML=`<tr><th></th>${ps.map(x=>`<th>Prix ${x>0?'+':''}${Math.round(x*100)} %</th>`).join('')}</tr>`+cs.map((c,ci)=>`<tr><th>Coûts ${c>0?'+':''}${Math.round(c*100)} %</th>${ps.map((x,xi)=>{const L=vals[ci][xi];const a=(Math.abs(L)/mx*.55).toFixed(2);const bg=L>0?`rgba(127,169,209,${a})`:`rgba(216,140,140,${a})`;return `<td class="${c===0&&x===0?'base':''} ${L<0?'neg':''}" style="background:${bg}">${L>0?keur(L):'non viable'}</td>`;}).join('')}</tr>`).join('');
+  const rows=Object.entries(S).map(([k,v])=>({k,v,r:bilan(v,curM,HYP,dC,dP)}));const best=rows.filter(x=>x.r&&x.r.L>0).sort((a,b)=>b.r.L-a.r.L)[0];
+  $('#cmp').innerHTML=`<thead><tr><th>Scénario</th><th class="n">Unités</th><th class="n">CA HTVA</th><th class="n">Coût hors terrain</th><th class="n">Prix max terrain</th><th class="n">€/m² parcelle</th></tr></thead><tbody>`+rows.map(({k,v,r})=>`<tr class="click" data-sc="${k}"><td><b style="font-weight:500;color:var(--navy)">${k} · ${esc(v.nom)}</b>${best&&best.k===k?' <span class="badge st-ok">meilleur prix</span>':''}</td><td class="n">${v.n?v.n+' '+v.unit:'—'}</td><td class="n">${r?eur(r.ca):'—'}</td><td class="n">${r?eur(r.C):'—'}</td><td class="n ${r&&r.L<0?'neg':''}" style="font-weight:600">${r?(r.L>0?eur(r.L):'non viable'):'sans objet'}</td><td class="n">${r&&r.L>0?eur(r.L/p.A):'—'}</td></tr>`).join('')+'</tbody>';
  };
  el.onclick=e=>{const b=e.target.closest('[data-sc]');if(b&&!b.disabled){curSc=b.dataset.sc;draw();}};
  $('#mSel').onchange=e=>{curM=e.target.value;viewBilan();};
  $('#dC').oninput=e=>{dC=e.target.value/100;draw();};$('#dP').oninput=e=>{dP=e.target.value/100;draw();};
- bindHyp(el,draw);draw();
+ draw();
 }
-function formulaTxt(m){const base='C = construction + frais (honoraires, études, assurances, taxes, imprévus, commercialisation) + frais financiers\nk = (1 + droits + frais d\'acte) × (1 + taux × durée)\n';
- return base+({ca:'Prix vendeur max = (CA × (1 − marge CA) − C) / k',cout:'Prix vendeur max = (CA / (1 + marge coût) − C) / k',roe:'Prix vendeur max = (CA / (1 + rentabilité × part fonds propres) − C) / k',res:'Prix vendeur max = (CA − marge en € − C) / k'})[m];}
 
-/* ---------- opportunités ---------- */
-const STATUTS=['Repérée','Visitée','Contact propriétaire','Offre','Abandonnée'];
-window.saveOpp=i=>{const o=store.get('solum-opps',{});const k=P[i].k;if(!o[k])o[k]={statut:'Repérée',note:'',date:new Date().toISOString().slice(0,10)};store.set('solum-opps',o);toast('Opportunité enregistrée');};
-function viewOpps(){
- const o=store.get('solum-opps',{});const ks=Object.keys(o).filter(k=>P.some(p=>p.k===k));const el=$('#opps');
- el.innerHTML=`<h1>Mes opportunités</h1><p class="small muted">Gardées dans ce navigateur pour le prototype ; la version serveur les rattachera à ton compte.</p>`+(ks.length?`<div class="panel scroll"><table class="stack"><thead><tr><th>Parcelle</th><th class="n">Surface</th><th class="n">Score</th><th>Meilleur scénario</th><th class="n">Prix max terrain</th><th>Statut</th><th>Note</th><th></th></tr></thead><tbody>${ks.map(k=>{const p=P.find(q=>q.k===k);const S=scenarios(p);const best=Object.values(S).map(v=>({v,r:bilan(v,'ca')})).filter(x=>x.r&&x.r.L>0).sort((a,b)=>b.r.L-a.r.L)[0];
-  return `<tr><td><a href="#parcelle" onclick="pick(${p.i})">${esc(ref(k))}</a><br><span class="small muted">${esc(p.adr[0]||'')}</span></td><td class="n">${m2(p.A)}</td><td class="n">${p.score}</td><td>${best?esc(best.v.nom):'Aucun viable'}</td><td class="n">${best?eur(best.r.L):'–'}</td>
-  <td><select data-k="${esc(k)}" data-f="statut">${STATUTS.map(s=>`<option ${o[k].statut===s?'selected':''}>${s}</option>`).join('')}</select></td><td><input data-k="${esc(k)}" data-f="note" value="${esc(o[k].note)}" placeholder="Note"></td><td><button class="ghost" data-del="${esc(k)}">Retirer</button></td></tr>`;}).join('')}</tbody></table><p class="small muted">Prix maximum calculé avec la méthode marge sur CA et tes hypothèses actuelles.</p></div>`:`<div class="panel empty"><p>Aucune opportunité enregistrée pour l'instant.</p><button onclick="location.hash='carte'">Prospecter sur la carte</button></div>`);
- el.querySelectorAll('[data-f]').forEach(inp=>inp.onchange=()=>{const o2=store.get('solum-opps',{});o2[inp.dataset.k][inp.dataset.f]=inp.value;store.set('solum-opps',o2);toast('Enregistré');});
- el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const o2=store.get('solum-opps',{});delete o2[b.dataset.del];store.set('solum-opps',o2);viewOpps();});
+/* ---------- parcelles enregistrées ---------- */
+function viewParc(){
+ const o=store.get('solum-opps',{});const ks=Object.keys(o).filter(k=>P.some(p=>p.k===k));const el=$('#parcV');
+ el.innerHTML=head('Parcelles enregistrées','Gardées dans ce navigateur ; la version en ligne les rattachera à votre compte.',`<a class="btn" href="#carte">${ic('map')}Prospecter</a>`)+(ks.length?`<div class="card flush"><div class="scroll"><table class="stack"><thead><tr><th>Parcelle</th><th class="n">Surface</th><th>Score</th><th>Meilleur scénario</th><th class="n">Prix max terrain</th><th>Note</th><th></th></tr></thead><tbody>${ks.map(k=>{const p=P.find(q=>q.k===k);const best=bestOf(p);
+  return `<tr><td><a href="#analyse" onclick="pick(${p.i})" style="font-weight:500">${esc(ref(k))}</a><div class="xs faint">${esc(p.adr[0]||'Sans adresse')}</div></td><td class="n">${m2(p.A)}</td><td>${scoreBar(p.score)}</td><td>${best?esc(best.v.nom):'<span class="faint">Aucun viable</span>'}</td><td class="n" style="font-weight:600;color:var(--navy)">${best?eur(best.r.L):'—'}</td>
+  <td><input data-k="${esc(k)}" data-f="note" value="${esc(o[k].note)}" placeholder="Ajouter une note"></td><td class="n"><button class="quiet sm" data-del="${esc(k)}">Retirer</button></td></tr>`;}).join('')}</tbody></table></div></div><p class="xs faint" style="margin-top:10px">Prix maximum calculé avec la méthode marge sur CA et vos hypothèses actuelles.</p>`:`<div class="card empty">${ic('book')}<h3>Aucune parcelle enregistrée</h3><p>Enregistrez une parcelle depuis sa fiche pour la retrouver ici.</p><a class="btn" href="#carte">Prospecter sur la carte</a></div>`);
+ el.querySelectorAll('[data-f]').forEach(inp=>inp.onchange=()=>{const o2=store.get('solum-opps',{});o2[inp.dataset.k][inp.dataset.f]=inp.value;store.set('solum-opps',o2);toast('Note enregistrée');});
+ el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const o2=store.get('solum-opps',{});delete o2[b.dataset.del];store.set('solum-opps',o2);viewParc();toast('Parcelle retirée');});
 }
-function viewDash(){
- const hab=P.filter(p=>p.hab>=.5),free=P.filter(p=>p.hab>=.5&&p.A>=1000&&p.bratio<.1),o=store.get('solum-opps',{});
- $('#dashTitle').textContent='Zone test : Jambes et Erpent (Namur)';$('#dashSub').textContent=`${P.length} parcelles réelles analysées, extraction SPW du ${fmtDate(D.m.ex)}. La version serveur couvrira toute la Wallonie.`;
- $('#kpis').innerHTML=[[P.length,'parcelles analysées'],[fmt(hab.reduce((t,p)=>t+p.A*p.hab,0)/10000,1)+' ha','en zone d\'habitat'],[free.length,'terrains ≥ 1 000 m² quasi non bâtis'],[P.filter(p=>p.lot.length).length,'parcelles en permis d\'urbanisation'],[P.filter(p=>p.aleaE+p.aleaM>0).length,'touchées par un aléa moyen ou élevé'],[Object.keys(o).length,'opportunités enregistrées']].map(([v,l])=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
- const top=[...P].sort((a,b)=>b.score-a.score).slice(0,8);
- $('#topTable').innerHTML=`<thead><tr><th>Parcelle</th><th class="n">Surface</th><th class="n">Bâti</th><th>Zone</th><th class="n">Score</th></tr></thead><tbody>`+top.map(p=>`<tr class="click" data-i="${p.i}"><td>${esc(ref(p.k))}</td><td class="n">${m2(p.A)}</td><td class="n">${pct(p.bratio)}</td><td>${esc(ZN[p.main])}</td><td class="n"><b>${p.score}</b></td></tr>`).join('')+'</tbody>';
- $('#topTable').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr){pick(+tr.dataset.i);location.hash='parcelle';}};
- const ks=Object.keys(o);$('#dashOpps').innerHTML=ks.length?`<table>${ks.map(k=>{const p=P.find(q=>q.k===k);return p?`<tr class="click" data-i="${p.i}"><td>${esc(ref(k))}</td><td>${esc(o[k].statut)}</td><td class="n">${m2(p.A)}</td></tr>`:'';}).join('')}</table>`:'<p class="muted">Aucune pour l\'instant. Enregistre une parcelle depuis sa fiche.</p>';
- $('#dashOpps').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr){pick(+tr.dataset.i);location.hash='parcelle';}};
+
+/* ---------- opérations (pipeline) ---------- */
+function viewOps(){
+ const o=store.get('solum-opps',{});const ks=Object.keys(o).filter(k=>P.some(p=>p.k===k));const el=$('#opsV');
+ el.innerHTML=head('Mes opérations','Suivi de vos dossiers, du repérage à l\'offre.')+(ks.length?`<div class="board">${STATUTS.map(s=>{const its=ks.filter(k=>o[k].statut===s);return `<div class="col"><div class="col-h">${s}<span>${its.length}</span></div>${its.map(k=>{const p=P.find(q=>q.k===k);const best=bestOf(p);return `<div class="op"><div class="t"><a href="#analyse" onclick="pick(${p.i})">${esc(ref(k))}</a><span class="faint" style="font-weight:400">${m2(p.A)}</span></div><div class="m">${best?`${esc(best.v.nom)} · <b style="color:var(--navy)">${eur(best.r.L)}</b>`:'Aucun scénario viable'}</div><select data-k="${esc(k)}" aria-label="Statut">${STATUTS.map(x=>`<option ${x===s?'selected':''}>${x}</option>`).join('')}</select></div>`;}).join('')}</div>`;}).join('')}</div>`:`<div class="card empty">${ic('brief')}<h3>Aucune opération en cours</h3><p>Les parcelles enregistrées apparaissent ici pour suivre leur avancement.</p><a class="btn" href="#carte">Prospecter sur la carte</a></div>`);
+ el.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{const o2=store.get('solum-opps',{});o2[s.dataset.k].statut=s.value;store.set('solum-opps',o2);viewOps();toast('Statut mis à jour');});
 }
-const MODS=[['Carte de prospection','st-ok','Opérationnel sur la zone test','Parcelles, bâtiments, plan de secteur, aléa, lotissements, SOL, centralités ; filtres et score.'],
- ['Fiche parcellaire et urbanistique','st-ok','Opérationnel sur la zone test','Synthèse en quatre catégories, sources citées, questions pour la commune.'],
- ['Simulateur et bilan promoteur','st-calc','Calculs opérationnels, hypothèses démo','Quatre scénarios, quatre méthodes de prix maximum, sensibilité en direct.'],
- ['Recherche sur toute la Belgique','st-todo','À venir (serveur)','Adresse, rue, référence cadastrale sur les 565 communes belges.'],
- ['Photo aérienne et fond de plan','st-todo','À venir (serveur)','Orthophotos SPW disponibles, à servir via le serveur de l\'application.'],
- ['Règles communales chiffrées','st-check','Source externe nécessaire','Gabarits et densités : lecture des SOL, permis d\'urbanisation et guides, puis validation communale.'],
- ['Marché immobilier','st-check','Source externe nécessaire','Statistiques SPF Finances et Statbel par commune ; transactions individuelles non publiques.'],
- ['Base de coûts','st-demo','Indicatif','Coûts par défaut à remplacer par tes opérations réelles.'],
- ['Environnement du terrain','st-todo','À venir','Hauteurs voisines (LiDAR), arrêts TEC, commerces et équipements.']];
-function viewHome(){
- $('#heroNote').textContent=`Zone test : ${P.length} parcelles réelles à Jambes et Erpent (Namur), données SPW extraites le ${fmtDate(D.m.ex)}.`;
- const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('role','img');s.setAttribute('aria-label','Parcelles de la zone test sur le plan de secteur');$('#heroMap').replaceChildren(s);drawMap(s,true);
- $('#modules').innerHTML=MODS.map(([t,c,st,d])=>`<div class="panel"><span class="badge ${c}">${st}</span><h3 style="margin-top:8px">${t}</h3><p class="small muted" style="margin:0">${d}</p></div>`).join('');
-}
-function viewData(){
- $('#dataV').innerHTML=`<h1>Ce qui fonctionne, et d'où viennent les données</h1>
- <div class="panel scroll"><table class="stack"><thead><tr><th>Module</th><th>Statut</th><th>Détail</th></tr></thead><tbody>${MODS.map(([t,c,st,d])=>`<tr><td><b>${t}</b></td><td><span class="badge ${c}">${st}</span></td><td>${d}</td></tr>`).join('')}</tbody></table></div>
- <div class="panel scroll" style="margin-top:16px"><h3>Sources branchées dans ce prototype</h3><table class="stack"><thead><tr><th>Donnée</th><th>Service SPW</th><th>Utilisation</th><th>Limite</th></tr></thead><tbody>
- <tr><td>Parcelles et bâtiments cadastraux</td><td>PLAN_REGLEMENT/CADMAP_2025_PARCELLES</td><td>Géométrie, CaPaKey, surface, emprise bâtie, mitoyenneté, façade</td><td>Pas de propriétaire ni de revenu cadastral (interdit pour la prospection)</td></tr>
- <tr><td>Plan de secteur</td><td>AMENAGEMENT_TERRITOIRE/PDS (couche 22)</td><td>Affectation et part de chaque zone</td><td>Indicatif ; la version juridique fait foi</td></tr>
- <tr><td>Aléa d'inondation</td><td>EAU/ALEA_INOND (couche 2)</td><td>Part de la parcelle par niveau d'aléa</td><td>Échelle 1:25 000 à 1:5 000</td></tr>
- <tr><td>SOL, PCA, guides, lotissements, centralités</td><td>SOL, GCU, LOT, CENTRALITES</td><td>Périmètres et liens vers les documents</td><td>Les prescriptions restent dans les PDF</td></tr>
- <tr><td>État des sols</td><td>SOL_SOUS_SOL/BDES_INVENTAIRE</td><td>Parcelles à démarches ou indicatives</td><td>Statut à la date d'extraction</td></tr>
- <tr><td>Adresses</td><td>DONNEES_BASE/ICAR_ADR_PT</td><td>Adresse officielle par parcelle</td><td>Les parcelles non bâties n'ont souvent pas d'adresse</td></tr></tbody></table>
- <p class="small muted">Les services du SPW ne permettent pas l'appel direct depuis une page web d'un autre site. La version serveur interrogera et copiera ces données côté serveur, ce qui permettra de couvrir toute la Wallonie et d'ajouter la photo aérienne.</p></div>`;
+
+/* ---------- paramètres ---------- */
+function viewSet(){
+ const el=$('#setV');
+ el.innerHTML=head('Paramètres','Vos hypothèses de calcul et l\'origine des données.',`<button class="ghost" id="hReset2">Valeurs de démonstration</button>`)+demoNote+
+ `<div class="card"><h3>Hypothèses financières</h3><p class="small muted">Fiscalité : vérifiez le régime de chaque opération avec votre notaire ou fiscaliste ; l'outil n'applique pas de régime unique.</p>
+  <p class="group-t">Prix et coûts</p>${hypInputs(['prixMaison','coutMaison','prixAppart','coutAppart','prixPark','coutPark','prixLot','viabLot','coutVoirie','prixReno','coutReno','coutDemo'])}
+  <p class="group-t">Frais d'opération</p>${hypInputs(['hon','etudes','assur','impr','admin','comm','taux','duree','tirage'])}
+  <p class="group-t">Acquisition, fiscalité et marge</p>${hypInputs(['droits','fraisActe','tva','margeCA','margeCout','roe','fondsPropres','margeAbs'])}</div>
+ <div class="card flush" style="margin-top:16px"><div class="card-h"><h3>Sources de données</h3><span class="badge st-ok">Service public de Wallonie</span></div><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Donnée</th><th>Service SPW</th><th>Utilisation</th><th>Limite</th></tr></thead><tbody>
+ <tr><td>Parcelles et bâtiments cadastraux</td><td class="muted">CADMAP_2025_PARCELLES</td><td>Géométrie, CaPaKey, surface, emprise bâtie, mitoyenneté, façade</td><td class="muted">Pas de propriétaire ni de revenu cadastral (interdit pour la prospection)</td></tr>
+ <tr><td>Plan de secteur</td><td class="muted">AMENAGEMENT_TERRITOIRE/PDS</td><td>Affectation et part de chaque zone</td><td class="muted">Indicatif ; la version juridique fait foi</td></tr>
+ <tr><td>Aléa d'inondation</td><td class="muted">EAU/ALEA_INOND</td><td>Part de la parcelle par niveau d'aléa</td><td class="muted">Échelle 1:25 000 à 1:5 000</td></tr>
+ <tr><td>Guides, schémas, SOL, lotissements</td><td class="muted">GCU, SOL, SDC, SCDCOM, GRU, LOT</td><td>Périmètres, statut et liens vers les documents</td><td class="muted">Les prescriptions restent dans les documents</td></tr>
+ <tr><td>État des sols</td><td class="muted">SOL_SOUS_SOL/BDES_INVENTAIRE</td><td>Parcelles à démarches ou indicatives</td><td class="muted">Statut à la date de la requête</td></tr>
+ <tr><td>Adresses</td><td class="muted">DONNEES_BASE/ICAR_ADR_PT</td><td>Recherche d'adresse, adresse par parcelle</td><td class="muted">Les parcelles non bâties n'ont souvent pas d'adresse</td></tr></tbody></table></div></div>`;
+ bindHyp(el,()=>{});$('#hReset2').onclick=()=>{HYP=Object.assign({},H0);store.set('solum-hyp',{});viewSet();toast('Valeurs de démonstration rétablies');};
 }
 
 /* ---------- routeur ---------- */
-const VIEWS={accueil:viewHome,tableau:viewDash,carte:()=>{refreshMap();quick();},parcelle:viewFiche,simulateur:viewSimu,bilan:viewBilan,opportunites:viewOpps,donnees:viewData};
-function route(){const v=(location.hash||'#accueil').slice(1);const name=VIEWS[v]?v:'accueil';document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===name));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+name));VIEWS[name]();window.scrollTo(0,0);document.querySelector('#nav a.on')?.scrollIntoView({inline:'center',block:'nearest'});}
-fetch('data.json').then(r=>r.json()).then(d=>{D=d;build();const sk=store.get('solum-sel',null);const si=P.findIndex(p=>p.k===sk);sel=si>=0?si:[...P].sort((a,b)=>b.score-a.score)[0].i;initMap();addEventListener('hashchange',route);route();}).catch(e=>{document.body.insertAdjacentHTML('beforeend',`<div class="band"><div class="panel">Impossible de charger les données de la zone test.</div></div>`);});
+const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',parcelles:'Parcelles enregistrées',analyse:'Analyses urbanistiques',simulateur:'Simulations immobilières',bilan:'Bilans financiers',operations:'Mes opérations',parametres:'Paramètres'};
+const ALIAS={accueil:'tableau',parcelle:'analyse',opportunites:'parcelles',donnees:'parametres'};
+const VIEWS={tableau:viewDash,carte:()=>{refreshMap();quick();},parcelles:viewParc,analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,operations:viewOps,parametres:viewSet};
+function route(){let v=(location.hash||'#tableau').slice(1);v=ALIAS[v]||v;const name=VIEWS[v]?v:'tableau';
+ document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===name));
+ document.querySelectorAll('.sb a.nl').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+name));
+ $('#crumbs').innerHTML=`Solum <span>/</span> <b>${TITLES[name]}</b>`;document.title=`${TITLES[name]} · Solum`;
+ $('#sb').classList.remove('open');VIEWS[name]();window.scrollTo(0,0);}
+$('#gs').onsubmit=e=>{e.preventDefault();const v=$('#gq').value.trim();if(!v)return;const lv=v.toLowerCase();
+ const hit=P.find(p=>p.k.toLowerCase()===lv||ref(p.k).toLowerCase()===lv||p.adr.some(a=>a.toLowerCase()===lv));
+ if(hit){pick(hit.i);anaMode='zone';}else{anaMode='live';liveQ=v;}
+ $('#gq').value='';$('#gq').blur();if(location.hash==='#analyse')viewAna();else location.hash='analyse';};
+addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('#gq').focus();}if(e.key==='Escape'){document.querySelectorAll('.m-pop.open').forEach(p=>p.classList.remove('open'));$('#sb').classList.remove('open');}});
+$('#menuBtn').onclick=()=>$('#sb').classList.toggle('open');
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;build();const sk=store.get('solum-sel',null);const si=P.findIndex(p=>p.k===sk);sel=si>=0?si:[...P].sort((a,b)=>b.score-a.score)[0].i;chip();initMap();setTab('sel');addEventListener('hashchange',route);route();})
+ .catch(e=>{document.querySelector('.main').insertAdjacentHTML('beforeend',`<div class="page"><div class="alert bad">Impossible de charger les données de la zone test.</div></div>`);});
 }
 </script>
 </body>
