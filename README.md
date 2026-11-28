@@ -1,0 +1,33 @@
+# Solum, prospection foncière en Wallonie
+
+Plateforme de prospection foncière et d'analyse immobilière pour la Belgique, en commençant par la Wallonie :
+identifier une parcelle, comprendre ce que les règles permettent, simuler une opération, calculer le prix maximum du terrain.
+
+Règle de base : aucune donnée ni prescription inventée. Chaque information affiche sa source ;
+les hypothèses de démonstration sont signalées comme telles.
+
+## Ce que contient le dépôt
+
+| Dossier | Rôle |
+|---|---|
+| `web/` | Le site (pages statiques). `index.html` : l'application ; `js/spw.js` : client des services du SPW. |
+| `functions/api/spw/` | Relais Cloudflare vers geoservices.wallonie.be (le SPW ne permet pas l'appel direct depuis un navigateur). |
+| `supabase/migrations/` | Schéma de la base (PostGIS, comptes, opportunités, bilans, réglementation communale). |
+| `scripts/inventaire.mjs` | Inventaire de la réglementation communale des 262 communes wallonnes. |
+| `data/wallonie/` | Résultat de l'inventaire (CSV), mis à jour chaque mois par GitHub Actions. |
+| `tests/` | Tests du relais et du client SPW (réponses réelles enregistrées). |
+| `docs/DEPLOIEMENT.md` | Mise en ligne pas à pas (Cloudflare Pages, Supabase). |
+
+## Hébergement (gratuit au départ)
+
+- Site et relais : Cloudflare Pages + Pages Functions.
+- Base de données et comptes : Supabase (offre gratuite).
+- Tâches planifiées : GitHub Actions.
+
+## Commandes
+
+```bash
+npm test            # tests
+npm run inventaire  # régénère data/wallonie (nécessite l'accès à geoservices.wallonie.be)
+npm run dev         # site + relais en local (wrangler)
+```

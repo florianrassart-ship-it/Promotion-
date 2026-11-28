@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solum, analyse d'une parcelle wallonne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211e1b);--ink:light-dark(#151312,#f1ede8);--mute:light-dark(#5f5a54,#a9a29a);
+--line:light-dark(#d3cec7,#3a3531);--brick:light-dark(#c8371e,#ef6a4f);--brick-t:light-dark(#f6ddd6,#3d2119);
+--ok:light-dark(#1f6f43,#6fcf97);--ok-t:light-dark(#dcefe3,#173226);--warn:light-dark(#9a5b00,#f2b155);--warn-t:light-dark(#f8ead2,#3a2c14);
+--bad:light-dark(#9b1c1c,#f08a8a);--bad-t:light-dark(#f6dcdc,#3b1a1a);--info:light-dark(#2b4f7a,#8fb3e0);--info-t:light-dark(#dde7f3,#1b2838)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.brand span{color:var(--brick)}
+.top a.back{color:var(--mute);font-size:14px}
+h1{font-size:28px;line-height:1.2;margin:28px 0 6px;letter-spacing:-.01em}
+.lead{color:var(--mute);margin:0 0 20px;max-width:70ch}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 320px;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+button{font:inherit;font-weight:600;padding:12px 18px;border:0;border-radius:8px;background:var(--brick);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;padding:8px 12px;text-align:left}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.kv dt{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.kv dd{margin:2px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+h2{font-size:18px;margin:0 0 10px}
+ul.items{list-style:none;margin:0;padding:0}
+ul.items li{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:150px 1fr;gap:12px}
+ul.items li:first-child{border-top:0}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;align-self:start;text-align:center}
+.c-possible{background:var(--ok-t);color:var(--ok)}.c-derogation{background:var(--bad-t);color:var(--bad)}.c-confirmer{background:var(--warn-t);color:var(--warn)}.c-autorise{background:var(--info-t);color:var(--info)}
+a{color:var(--info)}
+.err{background:var(--bad-t);color:var(--bad);padding:10px 12px;border-radius:8px;margin:10px 0}
+.muted{color:var(--mute)}.small{font-size:13px}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+@media (max-width:620px){ul.items li{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="index.html">Sol<span>um</span></a><a class="back" href="index.html">Retour au prototype</a></div></header>
+<main class="wrap">
+  <h1>Analyser une parcelle n'importe où en Wallonie</h1>
+  <p class="lead">Recherche par référence cadastrale (CaPaKey) ou par adresse. Les informations viennent en direct des services publics du SPW, avec un lien vers chaque source. L'outil n'invente aucune prescription : ce qui doit être lu dans un document communal est signalé comme tel.</p>
+  <form id="f"><input id="q" placeholder="92322D0015/00_000 ou Rue du Palais 5, Verviers" autocomplete="off" required><button>Analyser</button></form>
+  <p class="hint">CaPaKey au format 92322D0015/00_000. Adresse : rue, numéro, puis commune ou code postal.</p>
+  <div id="out"></div>
+</main>
+<script type="module">
+import { isCapakey, parcelByCapakey, parcelAtPoint, searchAddress, analyseParcel, resume, NOMS } from './js/spw.js';
+const $ = s => document.querySelector(s), out = $('#out');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = u => /^https:\/\//.test(u || '') ? u : '#';
+const CAT = { autorise: 'Autorisé', possible: 'Possible sous réserve', derogation: 'Dérogation probable', confirmer: 'À confirmer par la commune' };
+const fmt = n => new Intl.NumberFormat('fr-BE').format(n);
+
+function busy(t) { out.innerHTML = `<div class="panel muted">${esc(t)}</div>`; }
+function fail(t) { out.innerHTML = `<div class="err">${esc(t)}</div>`; }
+
+async function run(q) {
+  q = q.trim();
+  try {
+    if (isCapakey(q)) {
+      busy('Recherche de la parcelle…');
+      const p = await parcelByCapakey(q);
+      if (!p) return fail(`Aucune parcelle ${q} dans le plan parcellaire cadastral 2025 du SPW.`);
+      return show(p);
+    }
+    busy('Recherche de l’adresse…');
+    const adr = await searchAddress(q);
+    if (!adr.length) return fail('Aucune adresse trouvée dans ICAR. Vérifiez la rue, le numéro et la commune.');
+    if (adr.length === 1) return pick(adr[0]);
+    out.innerHTML = `<div class="panel"><h2>${adr.length} adresses trouvées</h2><div class="list">${adr.map((a, i) =>
+      `<button class="ghost" data-i="${i}">${esc(a.RUE_NM)} ${esc(a.ADR_NUMERO)}${a.ADR_BTE ? ' bte ' + esc(a.ADR_BTE) : ''}, ${esc(a.CODE_POSTAL)} ${esc(a.COM_NM)}</button>`).join('')}</div></div>`;
+    out.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => pick(adr[+b.dataset.i]));
+  } catch (e) { fail('Le service du SPW n’a pas répondu : ' + e.message); }
+}
+
+async function pick(a) {
+  busy('Recherche de la parcelle sous l’adresse…');
+  const p = await parcelAtPoint(a.x, a.y);
+  if (!p) return fail('Le point d’adresse ne tombe sur aucune parcelle cadastrée (souvent en voirie). Essayez avec la CaPaKey.');
+  show(p, a);
+}
+
+async function show(p, adr) {
+  busy('Interrogation des couches du SPW…');
+  const an = await analyseParcel(p);
+  const items = resume(an);
+  const a = p.attributes, c = an.couches;
+  const com = (c.communes && c.communes.objets[0]) || {};
+  history.replaceState(null, '', '#' + encodeURIComponent(a.CAPAKEY));
+  out.innerHTML = `
+  <div class="panel">
+    <h2>Parcelle ${esc(a.CAPAKEY)}</h2>
+    <dl class="grid kv">
+      <div><dt>Commune</dt><dd>${esc(com.NOM || a.NOM_COMMUNE)}${com.INS ? ' (' + esc(com.INS) + ')' : ''}</dd></div>
+      <div><dt>Division</dt><dd>${esc(a.DIV_NOM || '')} ${a.CODE_DIV ? '(' + esc(a.CODE_DIV) + ')' : ''}</dd></div>
+      <div><dt>Section et numéro</dt><dd>${esc(a.SECT || '')} ${esc(a.RADICAL ?? '')}${a.EXPOSANT && a.EXPOSANT !== '_' ? esc(a.EXPOSANT) : ''}</dd></div>
+      <div><dt>Surface calculée</dt><dd>${fmt(an.surface_calculee_m2)} m²</dd></div>
+      ${adr ? `<div><dt>Adresse recherchée</dt><dd>${esc(adr.RUE_NM)} ${esc(adr.ADR_NUMERO)}, ${esc(adr.CODE_POSTAL)}</dd></div>` : ''}
+    </dl>
+    <p class="small muted">Surface calculée sur le plan parcellaire (CadMap 2025), pas la contenance légale de l’acte. Requête du ${new Date(an.date_requete).toLocaleString('fr-BE')}.</p>
+  </div>
+  <div class="panel">
+    <h2>Ce que disent les couches officielles</h2>
+    <ul class="items">${items.map(i => `<li><span class="badge c-${i.cat}">${CAT[i.cat]}</span><span>${esc(i.texte)} <a href="${esc(safeUrl(i.source))}" target="_blank" rel="noopener">Source</a></span></li>`).join('') || '<li><span></span><span class="muted">Aucun élément trouvé.</span></li>'}</ul>
+    <p class="small muted">Une couche est retenue dès qu’elle touche la parcelle, y compris en limite. Le plan de secteur est réglementaire ; guides et schémas communaux sont indicatifs au sens du CoDT. Rien n’est classé « Autorisé » sans lecture des prescriptions et confirmation de la commune.</p>
+    ${an.erreurs.length ? `<div class="err">Couches non disponibles : ${an.erreurs.map(e => esc(NOMS[e.couche] || e.couche)).join(', ')}. Elles ne sont pas remplacées par des valeurs par défaut.</div>` : ''}
+  </div>`;
+}
+
+$('#f').onsubmit = e => { e.preventDefault(); run($('#q').value); };
+if (location.hash.length > 1) { $('#q').value = decodeURIComponent(location.hash.slice(1)); run($('#q').value); }
+</script>
+</body>
+</html>
