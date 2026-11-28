@@ -829,13 +829,15 @@ let pptxLib=null;
 function loadPptx(){if(window.PptxGenJS)return Promise.resolve(window.PptxGenJS);return pptxLib||(pptxLib=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/pptxgen.bundle.js';s.onload=()=>ok(window.PptxGenJS);s.onerror=()=>{pptxLib=null;ko(new Error('pptxgenjs'));};document.head.appendChild(s);}));}
 async function comiteExport(d,tx,v){try{const L=await loadPptx();const pres=window.TerralisComite.pptx(L,d,tx,{version:v&&v.label,modele:v&&v.modele});
  const name=`Comite - ${d.nom.replace(/[\\/:*?"<>|]/g,'-')} - ${v?v.label:'brouillon'}.pptx`;
- if(window.claude&&window.claude.downloads&&window.claude.downloads.save){const blob=await pres.write({outputType:'blob'});await window.claude.downloads.save(blob,{filename:name});}
- else await pres.writeFile({fileName:name});toast('PowerPoint exporté'+(v?` (${v.label})`:''));}catch(e){toast('Export impossible : '+(e.message||e));}}
+ const blob=await pres.write({outputType:'blob'});if(await saveFile(name,blob))toast('PowerPoint exporté'+(v?` (${v.label})`:''));}catch(e){toast('Export impossible : '+(e.message||e));}}
 /* ---------- sauvegarde : export / import ---------- */
 function backupCard(){const d=DB.load();return `<div class="card" style="margin-top:16px"><div class="card-h"><h3>Sauvegarde des dossiers</h3><span class="badge st-demo">Locale à ce navigateur</span></div>
  <p class="small muted">Chaque modification est enregistrée automatiquement dans ce navigateur (${Object.keys(d.opportunites).length} opportunité(s), ${Object.keys(d.operations).length} opération(s), ${d.journal.length} événement(s) au journal). Tant que la base en ligne n'est pas branchée, exportez régulièrement une copie : vider les données du navigateur efface les dossiers.</p>
  <div class="row"><button class="ghost" id="bExp">${ic('copy')}Exporter (JSON)</button><label class="btn ghost" style="cursor:pointer">Importer une sauvegarde<input type="file" id="bImp" accept="application/json" hidden></label></div></div>`;}
-function bindBackup(){$('#bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([DB.exportJSON()],{type:'application/json'}));a.download=`terralis-sauvegarde-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+async function saveFile(name,blob){const dl=window.claude&&typeof window.claude.use==='function'?await window.claude.use('downloads').catch(()=>null):null;
+ if(dl){try{await dl.save({filename:name,data:blob});return true;}catch(e){toast(e&&e.code==='declined'?'Téléchargement annulé':'Téléchargement indisponible ici');return false;}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return true;}
+function bindBackup(){$('#bExp').onclick=()=>saveFile(`terralis-sauvegarde-${new Date().toISOString().slice(0,10)}.json`,new Blob([DB.exportJSON()],{type:'application/json'}));
  $('#bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{DB.importJSON(await f.text());toast('Sauvegarde importée');viewSet();}catch(err){toast('Fichier non reconnu');}};}
 
 /* ---------- paramètres ---------- */
