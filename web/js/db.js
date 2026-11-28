@@ -251,9 +251,24 @@
     d.migrated = true; persist(n ? 'Reprise des anciennes opportunités' : '', `${n}`); return n;
   }
 
+  /* ---------- présentations « Préparer le comité » (versions figées) ---------- */
+  function comiteTarget(t) { const d = load(); return t.type === 'operation' ? d.operations[t.id] : d.opportunites[t.id]; }
+  function saveComite(t, v) {
+    const o = comiteTarget(t); if (!o) return null; o.comites = o.comites || [];
+    const n = o.comites.length + 1;
+    const x = Object.assign({ id: uid('c'), version: n, date: now(), label: v.label || `Comité v${n}` }, clone(v));
+    o.comites.unshift(x);
+    if (t.type === 'operation') touchOp(t.id, 'Présentation comité enregistrée', x.label + (x.demo ? ' · valeurs de démonstration' : ''));
+    else { o.historique = o.historique || []; o.historique.unshift({ date: now(), action: 'Présentation comité enregistrée', detail: x.label }); }
+    persist('Présentation comité enregistrée', `${o.nom} : ${x.label}`, t.type === 'operation' ? { operation: t.id } : { opportunite: t.id }); return x;
+  }
+  function comites(t) { const o = comiteTarget(t); return (o && o.comites) || []; }
+  function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
+  function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
+
   g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, PHASES, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,
-    exportJSON, importJSON, migrateLegacy, _reset: () => { mem = empty(); persist(); } };
+    saveComite, comites, profil, setProfil, exportJSON, importJSON, migrateLegacy, _reset: () => { mem = empty(); persist(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

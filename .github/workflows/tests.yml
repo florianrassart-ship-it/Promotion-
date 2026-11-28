@@ -7,5 +7,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+      - run: npm ci
+      - run: pip install python-pptx
       - run: npm test
+      - name: Migrations et isolation RLS
+        run: |
+          mkdir -p /tmp/sqltest && cp -r tests supabase /tmp/sqltest/ && sudo chown -R postgres /tmp/sqltest
+          sudo -u postgres env PGBIN=$(ls -d /usr/lib/postgresql/*/bin | tail -1) bash /tmp/sqltest/tests/sql/run.sh

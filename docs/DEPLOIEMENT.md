@@ -9,7 +9,7 @@ Tout est gratuit à ce stade. Compte à créer par toi : Cloudflare (et plus tar
 3. Autorise GitHub et choisis le dépôt `Promotion-`.
 4. Réglages du build :
    - Framework preset : **None**
-   - Build command : *(laisser vide)*
+   - Build command : `npm ci` (installe le SDK Claude utilisé par `/api/comite`)
    - Build output directory : `web`
 5. **Save and Deploy**. Le site est en ligne sur une adresse `https://<nom>.pages.dev`.
    Le dossier `functions/` est détecté automatiquement : le relais répond sur `/api/spw/...`.
@@ -18,10 +18,21 @@ Tout est gratuit à ce stade. Compte à créer par toi : Cloudflare (et plus tar
 Vérification : ouvre `https://<nom>.pages.dev/api/spw/arcgis/rest/services/AMENAGEMENT_TERRITOIRE/PDS/MapServer/22?f=json`,
 tu dois voir la description de la couche « plan de secteur ».
 
+## 1 bis. La rédaction par Claude (« Préparer le comité »)
+
+Sans ces réglages, l'outil fonctionne avec le texte automatique (sans IA) et affiche que la rédaction IA n'est pas configurée.
+
+1. Crée une clé sur https://platform.claude.com (compte Anthropic à ton nom, facturé à l'usage).
+2. Cloudflare → ton projet Pages → **Settings** → **Variables and Secrets** → ajoute deux secrets (type *Secret*) :
+   - `ANTHROPIC_API_KEY` : la clé ;
+   - `TERRALIS_CODE_ACCES` : un code de ton choix, demandé une fois par navigateur avant la première rédaction
+     (protection provisoire, remplacée par les comptes Supabase).
+3. Redéploie. Le modèle utilisé est `claude-opus-5-5` ; le dossier envoyé ne contient ni géométrie ni données de propriétaires.
+
 ## 2. La base de données (Supabase), quand on branchera les comptes
 
 1. Crée un projet gratuit sur https://supabase.com (région Europe, par exemple Francfort).
-2. **SQL Editor** → colle le contenu de `supabase/migrations/0001_socle.sql` → **Run**.
+2. **SQL Editor** → colle puis exécute, dans l'ordre, `supabase/migrations/0001_socle.sql`, `0002_dossiers.sql` et `0003_presentations.sql`.
 3. Communique l'URL du projet et la clé publique `anon` (jamais la clé `service_role`).
 
 Limites de l'offre gratuite à vérifier à l'inscription : taille de base limitée (de l'ordre de 500 Mo),

@@ -417,3 +417,12 @@ dialog[open]{animation:viewIn var(--t-med) var(--ease)}
 @media (max-width:760px){.saveind{display:none}ul.tasks li{grid-template-columns:1fr auto}ul.tasks li .xs{grid-column:1/-1}}
 .m-panel .pf>.icon{flex:0 0 36px}
 .m-panel .pf>*{min-width:0}
+
+/* 11. Préparer le comité : écran de relecture */
+.cm-b{padding:var(--s3) 0;border-top:1px solid var(--line)}
+.cm-b:first-of-type{border-top:0}
+.cm-b h4{margin:0 0 var(--s2);font-size:var(--fs-sm);font-weight:600;color:var(--navy)}
+.cm-f{margin-bottom:var(--s3)}
+.cm-f textarea{width:100%;resize:vertical;line-height:1.45}
+.cm-f .filters input{flex:1;min-width:160px}
+button[disabled]{opacity:.45;cursor:not-allowed}

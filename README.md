@@ -10,12 +10,13 @@ les hypothèses de démonstration sont signalées comme telles.
 
 | Dossier | Rôle |
 |---|---|
-| `web/` | Le site. `index.html` : l'application ; `css/terralis.css` : système de design ; `js/calc.js` : scénarios et bilan ; `js/spw.js` : client des services du SPW. |
+| `web/` | Le site. `index.html` : l'application ; `css/terralis.css` : système de design ; `js/calc.js` : scénarios et bilan ; `js/spw.js` : client des services du SPW ; `js/db.js` : dossiers (opportunités, opérations) ; `js/comite.js` : « Préparer le comité » (dossier structuré, vérification, PowerPoint) ; `vendor/` : pptxgenjs. |
 | `functions/api/spw/` | Relais Cloudflare vers geoservices.wallonie.be (le SPW ne permet pas l'appel direct depuis un navigateur). |
+| `functions/api/comite.js` | Rédaction des textes du comité par Claude (`claude-opus-5-5`), au format structuré et sourcé ; vérification des chiffres côté serveur. |
 | `supabase/migrations/` | Schéma de la base (PostGIS, comptes, opportunités, bilans, réglementation communale). |
 | `scripts/inventaire.mjs` | Inventaire de la réglementation communale des 262 communes wallonnes. |
 | `data/wallonie/` | Résultat de l'inventaire (CSV), mis à jour chaque mois par GitHub Actions. |
-| `tests/` | Tests du relais et du client SPW (réponses réelles enregistrées). |
+| `tests/` | Tests unitaires (relais, client SPW, bilan, dossiers, comité, API comité simulée), parcours navigateur (`tests/e2e/`), migrations et isolation RLS (`tests/sql/`). |
 | `docs/DEPLOIEMENT.md` | Mise en ligne pas à pas (Cloudflare Pages, Supabase). |
 
 ## Hébergement (gratuit au départ)

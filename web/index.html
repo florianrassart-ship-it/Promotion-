@@ -136,6 +136,7 @@
 
 <script src="js/db.js"></script>
 <script src="js/calc.js"></script>
+<script src="js/comite.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -597,12 +598,13 @@ function sitePOf(keys){const ps=keys.map(k=>P[zoneIdx(k)]).filter(Boolean);if(!p
  return {k:ps[0].k,i:ps[0].i,A,hab:ps.reduce((t,p)=>t+p.A*p.hab,0)/A,built:ps.reduce((t,p)=>t+p.built,0),front:ps.reduce((t,p)=>t+p.front,0),rings:ps.flatMap(p=>p.rings),adr:ps.flatMap(p=>p.adr),multi:ps.length,keys};}
 function oppPrixMax(o){const sp=sitePOf(o.parcelles);if(!sp)return '<span class="faint">—</span>';const b=bestOf(sp);return b?eur(b.r.L):'<span class="faint">non viable</span>';}
 
-function viewOpp(id){
+function viewOpp(id,sub){
  const o=DB.load().opportunites[id];const el=$('#oppV');
+ if(o&&sub==='comite'){viewComite(el,{type:'opportunite',id},['#opp/'+id,o.nom]);return;}
  if(!o){el.innerHTML=head('Opportunité')+`<div class="card empty"><p>Cette opportunité n'existe plus.</p><a class="btn" href="#opportunites">Retour</a></div>`;return;}
  const op=o.operationId?DB.load().operations[o.operationId]:null;const sp=sitePOf(o.parcelles);
  el.innerHTML=`<p class="small"><a href="#opportunites">← Opportunités</a></p>`+head(esc(o.nom),`${o.parcelles.length} parcelle(s) · ${m2(o.surface)} · ${esc(o.commune||'')} · créée le ${dt(o.cree)}`,
-  `${op?`<a class="btn ghost" href="#op/${op.id}">${ic('brief')}${esc(op.nom)}</a>`:`<button id="toOp">${ic('brief')}Créer une opération</button><button class="ghost" id="toOpEx">Ajouter à une opération</button>`}`)+
+  `<a class="btn ghost" href="#opp/${id}/comite">${ic('doc')}Préparer le comité</a>${op?`<a class="btn ghost" href="#op/${op.id}">${ic('brief')}${esc(op.nom)}</a>`:`<button id="toOp">${ic('brief')}Créer une opération</button><button class="ghost" id="toOpEx">Ajouter à une opération</button>`}`)+
  `<div class="split"><div class="stack-v">
   <div class="card"><div class="card-h"><h3>Parcelles</h3><a class="small" href="#carte">Ajouter depuis la carte</a></div><table class="stack"><thead><tr><th>Parcelle</th><th class="n">Surface</th><th>Zone</th><th>Données</th><th></th></tr></thead><tbody>${o.parcelles.map(k=>{const r=DB.parcelle(k)||{capakey:k};const zi=zoneIdx(k);
    return `<tr><td>${zi>=0?`<a href="#analyse" onclick="pick(${zi})" style="font-weight:500">${esc(r.libelle||k)}</a>`:`<b style="font-weight:500">${esc(k)}</b>`}<div class="xs faint">${esc(k)}${r.adresse?' · '+esc(r.adresse):''}</div></td><td class="n">${r.surface?m2(r.surface):'—'}</td><td>${esc(r.zone||'—')}</td><td class="xs muted">${esc(r.source||'')}<br>${r.date?'données du '+esc(fmtDate(r.date)):''}</td><td class="n">${o.parcelles.length>1?`<button class="quiet sm" data-rm="${esc(k)}">Retirer</button>`:''}</td></tr>`;}).join('')}</tbody></table>
@@ -639,7 +641,7 @@ function viewOps(){
  `<div class="card empty">${ic('brief')}<h3>Aucune opération</h3><p>Créez une opération depuis une opportunité, ou directement depuis la carte.</p><a class="btn" href="#opportunites">Voir les opportunités</a></div>`);
  $('#opNew').onclick=()=>{const d=dialog('Nouvelle opération',`<label for="nOp">Nom</label><input id="nOp" placeholder="Ex. Jambes, rue des Myosotis">`,`<button value="ok" id="nOk">Créer</button>`);d.querySelector('#nOk').onclick=()=>{const op=DB.createOperation({nom:d.querySelector('#nOp').value.trim()||'Nouvelle opération'});location.hash='op/'+op.id;};};
 }
-const OPTABS=[['apercu','Vue d\'ensemble'],['foncier','Foncier'],['urbanisme','Urbanisme'],['territoire','Démographie et territoire'],['marche','Marché'],['concurrence','Concurrence'],['faisabilite','Faisabilité et bilan'],['negociation','Négociation'],['acquisition','Acquisition'],['documents','Documents et tâches'],['presentation','Présentation'],['historique','Historique']];
+const OPTABS=[['apercu','Vue d\'ensemble'],['foncier','Foncier'],['urbanisme','Urbanisme'],['territoire','Démographie et territoire'],['marche','Marché'],['concurrence','Concurrence'],['faisabilite','Faisabilité et bilan'],['negociation','Négociation'],['acquisition','Acquisition'],['documents','Documents et tâches'],['presentation','Préparer le comité'],['historique','Historique']];
 const PH_ST=[['a_venir','À venir'],['en_cours','En cours'],['bloquee','Bloquée'],['terminee','Terminée']];
 function todo(what,why){return `<div class="card empty">${ic('doc')}<h3>${what}</h3><p>${why}</p><span class="badge st-todo">À développer</span></div>`;}
 function viewOp(id,tab='apercu'){
@@ -654,7 +656,7 @@ function viewOp(id,tab='apercu'){
   territoire:()=>$('#opBody').innerHTML=todo('Démographie et territoire','Population, ménages, âges et revenus par commune et secteur statistique (Statbel, IWEPS). Sources identifiées, intégration en priorité 3. Aucune donnée n\'est affichée tant qu\'elle n\'est pas connectée.'),
   marche:()=>$('#opBody').innerHTML=todo('Marché immobilier','Prix médians de transaction par commune (Statbel, SPF Finances), à distinguer des prix affichés et des estimations. Priorité 3.'),
   concurrence:()=>$('#opBody').innerHTML=todo('Concurrence','Projets proches saisis avec source, date, programme et statut. Il n\'existe pas de base régionale centralisée des permis : la saisie sera manuelle ou issue des avis d\'enquête publics. Priorité 3.'),
-  presentation:()=>$('#opBody').innerHTML=todo('Présenter mon opération','Génération d\'un PowerPoint modifiable à partir des données sauvegardées du dossier, selon le public visé. Priorité 6.')}[tab]||opApercu)(op);
+  presentation:()=>viewComite($('#opBody'),{type:'operation',id})}[tab]||opApercu)(op);
 }
 function opApercu(op){const id=op.id;const b=$('#opBody');
  b.innerHTML=`<div class="split"><div class="card"><div class="card-h"><h3>Phases</h3><span class="small faint">Avancement calculé sur les étapes et jalons cochés</span></div>
@@ -743,6 +745,92 @@ window.saveSimTo=()=>{const snap=simSnapshot();const keys=snap.parcelles;
  chooseOp((opId,nn)=>{if(!opId){let o=DB.oppsOfParcelle(keys[0])[0];if(!o)o=DB.createOpportunite({parcelles:keys.map(k=>parcelRecord(P[zoneIdx(k)]))});opId=DB.createOperation({nom:nn||o.nom,opportunites:[o.id]}).id;}go(opId);},{title:'Enregistrer dans une opération'});};
 window.clearSite=()=>{site=null;siteOp=null;restored=null;viewBilan();};
 
+/* ---------- Préparer le comité ---------- */
+const ULCAT={autorise:'c1',possible:'c2',derogation:'c3',confirmer:'c4'};
+function urbOf(k){const zi=zoneIdx(k);const r=DB.parcelle(k)||{};const u={capakey:k,c1:[],c2:[],c3:[],c4:[]};
+ if(zi>=0){const x=urban(P[zi]);for(const c of ['c1','c2','c3','c4'])for(const h of x[c]){const m=h.match(/<span class="src">Source : (?:<a href="([^"]*)"[^>]*>)?([^<]*)/);u[c].push({texte:h.replace(/<span class="src">[\s\S]*$/,''),source:m?{libelle:m[2].trim(),url:m[1]||null,date:D.m.ex}:null});}}
+ else for(const i of r.constats||[])u[ULCAT[i.cat]||'c4'].push({texte:i.texte,source:{libelle:'SPW en direct'+(i.couche?' : '+i.couche:''),url:/^https:/.test(i.source||'')?i.source:null,date:r.date}});
+ return u;}
+function planOf(keys){const sp=sitePOf(keys);if(!sp)return null;const xs=sp.rings.flat().map(p=>p[0]),ys=sp.rings.flat().map(p=>p[1]);const pad=60,b=[Math.min(...xs)-pad,Math.max(...xs)+pad,Math.min(...ys)-pad,Math.max(...ys)+pad];
+ const vo=P.filter(p=>!keys.includes(p.k)&&p.rings[0].some(([x,y])=>x>b[0]&&x<b[1]&&y>b[2]&&y<b[3])).slice(0,80).map(p=>p.rings[0]);return {site:sp.rings,voisins:vo};}
+function comiteInput(t,simId){const d=DB.load();const isOp=t.type==='operation';const o=isOp?d.operations[t.id]:d.opportunites[t.id];if(!o)return null;
+ const keys=isOp?DB.operationParcelles(t.id):o.parcelles;const sp=sitePOf(keys);let sim=null;
+ if(isOp&&o.simulations.length)sim=o.simulations.find(s=>s.id===simId)||o.simulations[0];
+ else if(sp){const be=bestOf(sp);if(be){const k=Object.keys(scenarios(sp)).find(x=>scenarios(sp)[x].nom===be.v.nom);sim={label:'Calcul courant, non enregistré',date:new Date().toISOString(),scenario:k,scenarioNom:be.v.nom,methode:'ca',dC:0,dP:0,hypotheses:Object.assign({},HYP),programme:{n:be.v.n,unit:be.v.unit,sbp:Math.round(be.v.sbp||0),shab:Math.round(be.v.shab||0)},resultat:{ca:be.r.ca,C:be.r.C,L:be.r.L,PR:be.r.PR,marge:be.r.marge,acq:be.r.acq}};}}
+ let sc=null,scs=null;const ssp=sim&&sim.parcelles&&sim.parcelles.length?sitePOf(sim.parcelles):sp;
+ if(sim&&ssp){const S=window.TerralisCalc.scenarios(ssp,sim.hypotheses);sc=S[sim.scenario];scs=Object.fromEntries(Object.entries(S).map(([k,v])=>[k,{nom:v.nom,n:v.n,unit:v.unit,na:v.na,L:v.n?window.TerralisCalc.bilan(v,sim.methode,sim.hypotheses).L:null}]));}
+ const n=isOp?o.negociation:{};
+ return {cible:t,nom:o.nom,societe:DB.profil().societe,date:new Date().toISOString().slice(0,10),extraction:D.m.ex,
+  parcelles:keys.map(k=>{const r=DB.parcelle(k)||{capakey:k};return {capakey:k,libelle:r.libelle||k,commune:r.commune,surface:r.surface,adresse:r.adresse,zone:r.zone,date:r.date};}),
+  urbanisme:keys.map(urbOf),simulation:sim,sc,scenarios:scs,negociation:n,
+  phases:isOp?DB.PHASES.map((P0,i)=>({titre:P0.t,statut:o.phases[i].statut,echeance:o.phases[i].echeance,jalon:P0.jalon,jalonAtteint:!!o.phases[i].jalon})):[],
+  taches:isOp?o.taches.filter(x=>!x.fait).map(x=>({titre:x.titre||x.texte,echeance:x.echeance})):[],
+  notes:isOp?o.notes.map(x=>x.texte):(o.note?[o.note]:[]),plan:planOf(keys)};}
+let CM=null;
+const ORIG={ia:['Rédigé par Claude','st-check'],auto:['Automatique','st-todo'],utilisateur:['Modifié par vous','st-ok']};
+function cmDecision(d){const c=d.chiffres;const m=c.prixCible||c.prixMaxDecision;return `Autorisation d'offrir ${m?m.affiche:'[montant à préciser]'} sous conditions suspensives`;}
+function viewComite(el,t,back){
+ const T=window.TerralisComite;
+ const head0=(t.type==='operation'?((DB.load().operations[t.id]||{}).simulations||[])[0]:null)||{};
+ if(!CM||CM.t.type!==t.type||CM.t.id!==t.id||(CM.head!==undefined&&CM.head!==head0.id&&!CM.saved)){const inp=comiteInput(t);if(!inp){el.innerHTML='<div class="card empty"><p>Dossier introuvable.</p></div>';return;}const d=T.dossier(inp);d.decision=cmDecision(d);CM={t,dossier:d,texte:T.texteAuto(d),simId:inp.simulation&&inp.simulation.id,saved:false,modele:null,head:head0.id};}
+ const d=CM.dossier,tx=CM.texte;tx.champs=tx.champs||{};const pb=T.verifier(tx,d);const bloquants=pb.length;const vers=DB.comites(t);const isOp=t.type==='operation';const op=isOp?DB.load().operations[t.id]:null;
+ const srcChips=ids=>(ids||[]).map(id=>{const s=d.sources.find(x=>x.id===id);return `<span class="badge ${s?'st-todo':'st-bad'} plain" title="${esc(s?s.libelle+(s.date?' · '+fmtDate(String(s.date).slice(0,10)):''):'Source inconnue')}">${esc(id)}</span>`;}).join(' ')||'<span class="badge st-bad plain">sans source</span>';
+ const pbOf=(k,i)=>pb.filter(p=>p.champ===k&&p.i===i).map(p=>`<div class="xs" style="color:var(--rose-700);margin-top:4px">${esc(p.detail)}</div>`).join('');
+ const field=(k,i,c)=>`<div class="cm-f" data-k="${k}" data-i="${i??''}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;margin-bottom:4px"><span>${srcChips(c.sources)}</span><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="badge ${ORIG[c.origine||'auto'][1]}">${ORIG[c.origine||'auto'][0]}</span>${i!=null?`<button class="quiet sm" data-del="${k}|${i}" aria-label="Supprimer">${ic('x')}</button>`:''}</span></div><textarea rows="${Math.min(5,Math.max(2,Math.ceil((c.texte||'').length/110)))}" data-tx="${k}|${i??''}">${esc(c.texte)}</textarea>${pbOf(k,i)}</div>`;
+ const block=(k,label)=>{const m=T.CHAMPS.find(x=>x[0]===k)[2];const v=tx.champs[k];return `<div class="cm-b"><h4>${label}</h4>${m===1?field(k,null,v||{texte:'',sources:[]}):(v||[]).map((c,i)=>field(k,i,c)).join('')+`<button class="ghost sm" data-add="${k}">${ic('plus')}Ajouter</button>`}</div>`;};
+ const risk=(r,i)=>`<div class="cm-f" data-k="risques" data-i="${i}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;margin-bottom:4px"><span>${srcChips(r.sources)}</span><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="badge ${ORIG[r.origine||'auto'][1]}">${ORIG[r.origine||'auto'][0]}</span><button class="quiet sm" data-del="risques|${i}" aria-label="Supprimer">${ic('x')}</button></span></div>
+  <textarea rows="2" data-rk="${i}|texte">${esc(r.texte)}</textarea><div class="filters" style="margin-top:6px"><select data-rk="${i}|probabilite" aria-label="Probabilité">${T.NIVEAUX.map(n=>`<option value="${n}" ${n===r.probabilite?'selected':''}>Probabilité : ${({faible:'faible',moyen:'moyenne',eleve:'élevée',inconnu:'non évaluée'})[n]}</option>`).join('')}</select><select data-rk="${i}|impact" aria-label="Impact">${T.NIVEAUX.map(n=>`<option value="${n}" ${n===r.impact?'selected':''}>Impact : ${({faible:'faible',moyen:'moyen',eleve:'élevé',inconnu:'non évalué'})[n]}</option>`).join('')}</select><input data-rk="${i}|parade" value="${esc(r.parade)}" placeholder="Parade prévue"></div>${pbOf('risques',i)}</div>`;
+ const ch=d.chiffres;
+ el.innerHTML=(back?`<p class="small"><a href="${back[0]}">← ${esc(back[1])}</a></p>`+head('Préparer le comité',esc(d.nom)):'')+
+ `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Présentation pour le comité d'investissement</h3><span class="small faint">13 pages · chiffres calculés par Terralis, textes relus par vous</span></div>
+  <div class="hyp"><div><label for="cmSoc">Société</label><input id="cmSoc" value="${esc(d.societe)}" placeholder="Raison sociale"></div>${isOp&&op.simulations.length?`<div><label for="cmSim">Simulation utilisée</label><select id="cmSim">${op.simulations.map(s=>`<option value="${s.id}" ${s.id===(CM.simId||op.simulations[0].id)?'selected':''}>${esc(s.label)} · ${dt(s.date)}</option>`).join('')}</select></div>`:''}<div><label for="cmVer">Verdict proposé</label><select id="cmVer">${T.VERDICTS.map(([k,l])=>`<option value="${k}" ${k===tx.verdict?'selected':''}>${l}</option>`).join('')}</select></div></div>
+  <div class="field" style="margin-top:12px"><label for="cmDec">Décision demandée</label><input id="cmDec" value="${esc(d.decision)}"></div>
+  <div class="row" style="margin-top:14px"><button id="cmIA">${ic('doc')}Rédiger avec Claude</button><button class="ghost" id="cmAuto">Texte automatique (sans IA)</button><button class="ghost" id="cmSave">${ic('book')}Enregistrer la version</button><button id="cmPptx" ${bloquants?'disabled':''}>${ic('arrow')}Exporter en PowerPoint</button></div>
+  <p class="xs faint" style="margin:10px 0 0">« Rédiger avec Claude » envoie le dossier (sans géométrie ni données personnelles des propriétaires) à l'API d'Anthropic, modèle ${T.MODELE}. Claude n'écrit que les textes ; tout chiffre absent du dossier ou toute source inconnue est signalé et bloque l'export jusqu'à correction.</p><div id="cmMsg"></div></div>
+ ${d.alertes.demo?`<div class="alert bad" style="margin-bottom:16px"><span><b>Bilan fondé sur des valeurs de démonstration.</b> ${esc(d.alertes.clesDemo.join(', '))}. Chaque page portera un bandeau rouge tant que ces valeurs ne sont pas remplacées par vos ratios (Paramètres), puis la simulation enregistrée à nouveau.</span></div>`:''}
+ ${d.alertes.sansSimulation?`<div class="alert warn" style="margin-bottom:16px"><span>Aucune simulation dans ce dossier : les pages Bilan, Sensibilité et Programme seront vides. ${isOp?'Enregistrez un bilan depuis l\'onglet Faisabilité.':''}</span></div>`:''}
+ ${bloquants?`<div class="alert bad" style="margin-bottom:16px"><span><b>${bloquants} point(s) à corriger avant l'export.</b> Modifiez le texte concerné : un texte que vous avez modifié est considéré comme assumé par vous.</span></div>`:''}
+ <div class="split"><div class="stack-v"><div class="card"><h3>Textes de la présentation</h3>
+  ${block('verdict_motif','Synthèse : motif du verdict')}${block('messages_cles','Synthèse : messages clés')}
+  <div class="cm-b"><h4>Contraintes et risques</h4>${(tx.risques||[]).map(risk).join('')}<button class="ghost sm" data-add="risques">${ic('plus')}Ajouter un risque</button></div>
+  ${block('lecture_site','Le site')}${block('lecture_urbanisme','Urbanisme')}${block('lecture_programme','Programme retenu')}${block('lecture_marche','Marché')}${block('lecture_bilan','Bilan promoteur')}${block('lecture_sensibilite','Sensibilité')}${block('recommandation_prix','Prix d\'acquisition')}${block('prochaines_etapes','Prochaines étapes')}${block('questions_commune','Questions à la commune')}${block('points_a_confirmer','Points à confirmer')}</div></div>
+ <div class="stack-v"><div class="card"><h3>Chiffres repris dans la présentation</h3><table class="kv">${Object.values(ch).map(c=>`<tr><th>${esc(c.libelle)} <span class="xs faint">${esc(c.source)}</span></th><td class="n">${esc(c.affiche)}</td></tr>`).join('')}</table><p class="xs faint" style="margin:8px 0 0">Ces valeurs viennent du dossier et de la simulation ${d.simulation?`« ${esc(d.simulation.label)} »`:''}. Elles ne sont jamais écrites par l'IA.</p></div>
+  <div class="card"><h3>Sources du dossier</h3><ul class="tl">${d.sources.map(s=>`<li><span class="xs faint">${esc(s.id)}</span><span class="small">${s.url?`<a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.libelle)}</a>`:esc(s.libelle)}${s.date?` <span class="faint">· ${esc(fmtDate(String(s.date).slice(0,10)))}</span>`:''}${s.nature==='demo'?' <span class="badge st-bad">démo</span>':''}</span></li>`).join('')}</ul></div>
+  <div class="card"><h3>Versions enregistrées</h3>${vers.length?`<ul class="tl">${vers.map(v=>`<li><span class="xs faint">${dtt(v.date)}</span><span><b style="font-weight:500">${esc(v.label)}</b> <span class="muted small">· ${esc(v.origine||'')}</span>${v.demo?' <span class="badge st-bad">démo</span>':''}<br><button class="ghost sm" data-vo="${v.id}">Ouvrir</button> <button class="ghost sm" data-vx="${v.id}">Exporter</button></span></li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">Aucune version. Chaque export enregistre une version figée (dossier, textes, chiffres).</p>'}</div></div></div>`;
+ const rerender=()=>viewComite(el,t,back);
+ const setF=(k,i,patch)=>{const v=tx.champs[k];const tgt=i===''||i==null?v:v[+i];Object.assign(tgt,patch,{origine:'utilisateur'});CM.saved=false;};
+ el.querySelectorAll('[data-tx]').forEach(a=>{a.oninput=()=>{const [k,i]=a.dataset.tx.split('|');setF(k,i,{texte:a.value});};a.onchange=rerender;});
+ el.querySelectorAll('[data-rk]').forEach(a=>{const ev=a.tagName==='SELECT'?'onchange':'oninput';a[ev]=()=>{const [i,f]=a.dataset.rk.split('|');Object.assign(tx.risques[+i],{[f]:a.value,origine:'utilisateur'});CM.saved=false;if(a.tagName==='SELECT')rerender();};if(a.tagName!=='SELECT')a.onchange=rerender;});
+ el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.del.split('|');(k==='risques'?tx.risques:tx.champs[k]).splice(+i,1);CM.saved=false;rerender();});
+ el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.dataset.add;if(k==='risques')(tx.risques=tx.risques||[]).push({texte:'',sources:[],probabilite:'inconnu',impact:'inconnu',parade:'',origine:'utilisateur'});else(tx.champs[k]=tx.champs[k]||[]).push({texte:'',sources:[],origine:'utilisateur'});rerender();});
+ $('#cmVer').onchange=e=>{tx.verdict=e.target.value;tx.verdictOrigine='utilisateur';CM.saved=false;rerender();};
+ $('#cmDec').onchange=e=>{d.decision=e.target.value;CM.saved=false;};
+ $('#cmSoc').onchange=e=>{DB.setProfil({societe:e.target.value.trim()});d.societe=e.target.value.trim();CM.saved=false;};
+ if($('#cmSim'))$('#cmSim').onchange=e=>{const inp=comiteInput(t,e.target.value);const nd=T.dossier(inp);nd.decision=d.decision;nd.societe=d.societe;CM={t,dossier:nd,texte:T.texteAuto(nd),simId:e.target.value,saved:false};toast('Dossier recalculé sur cette simulation, textes automatiques régénérés');rerender();};
+ $('#cmAuto').onclick=()=>{CM.texte=T.texteAuto(d);CM.modele=null;CM.saved=false;rerender();toast('Texte automatique régénéré');};
+ $('#cmIA').onclick=()=>comiteIA(el,t,back);
+ const origineTxt=()=>{const all=[tx.champs.verdict_motif,...T.CHAMPS.slice(1).flatMap(([k])=>[].concat(tx.champs[k]||[])),...(tx.risques||[])].filter(Boolean);const c=o=>all.filter(x=>x.origine===o).length;return [c('ia')&&`${c('ia')} texte(s) Claude`,c('utilisateur')&&`${c('utilisateur')} modifié(s)`,c('auto')&&`${c('auto')} automatique(s)`].filter(Boolean).join(', ');};
+ const save=()=>{const v=DB.saveComite(t,{dossier:d,texte:tx,decision:d.decision,societe:d.societe,demo:d.alertes.demo,origine:origineTxt(),modele:CM.modele,simulation:d.simulation&&d.simulation.label});CM.saved=v.label;return v;};
+ $('#cmSave').onclick=()=>{const v=save();toast(`${v.label} enregistrée`);rerender();};
+ $('#cmPptx').onclick=async()=>{if(T.verifier(tx,d).length){toast('Corrigez d\'abord les points signalés');return;}const v=CM.saved?DB.comites(t)[0]:save();await comiteExport(d,tx,v);rerender();};
+ el.querySelectorAll('[data-vo]').forEach(b=>b.onclick=()=>{const v=vers.find(x=>x.id===b.dataset.vo);CM={t,dossier:JSON.parse(JSON.stringify(v.dossier)),texte:JSON.parse(JSON.stringify(v.texte)),saved:v.label,modele:v.modele};toast(`${v.label} ouverte`);rerender();});
+ el.querySelectorAll('[data-vx]').forEach(b=>b.onclick=()=>{const v=vers.find(x=>x.id===b.dataset.vx);comiteExport(v.dossier,v.texte,v);});
+}
+async function comiteIA(el,t,back){const T=window.TerralisComite;const msg=$('#cmMsg');let code=store.get('terralis-code','');
+ const ask=()=>{const dd=dialog('Code d\'accès à la rédaction',`<p class="small muted">La rédaction par Claude est réservée aux utilisateurs autorisés de votre société. Saisissez le code fourni par l'administrateur.</p><label for="cmCode">Code</label><input id="cmCode" type="password" autocomplete="off">`,`<button value="ok" id="cmCodeOk">Continuer</button>`);dd.querySelector('#cmCodeOk').onclick=()=>{store.set('terralis-code',dd.querySelector('#cmCode').value.trim());comiteIA(el,t,back);};};
+ if(!code){ask();return;}
+ msg.innerHTML=`<div class="alert" style="margin-top:12px;border-color:var(--line)"><span>Rédaction en cours par Claude, cela peut prendre une minute…</span></div>`;$('#cmIA').disabled=true;
+ let r,j;try{r=await fetch('api/comite',{method:'POST',headers:{'content-type':'application/json','x-terralis-code':code},body:JSON.stringify({dossier:T.pourIA(CM.dossier)})});j=await r.json().catch(()=>({}));}catch(e){r=null;}
+ if(!r||(!r.ok&&!j.error)){msg.innerHTML=`<div class="alert warn" style="margin-top:12px"><span>Service de rédaction injoignable ici (l'aperçu n'a pas de serveur). Le texte automatique reste disponible ; la rédaction par Claude fonctionne sur le site déployé.</span></div>`;$('#cmIA').disabled=false;return;}
+ if(r.status===401){store.set('terralis-code','');msg.innerHTML='';ask();return;}
+ if(!r.ok){msg.innerHTML=`<div class="alert warn" style="margin-top:12px"><span>${esc(j.message||'Erreur')}${j.error==='non_configure'?' Le texte automatique reste disponible.':''}</span></div>`;$('#cmIA').disabled=false;return;}
+ CM.texte=j.texte;CM.modele=j.modele;CM.saved=false;viewComite(el,t,back);toast(j.problemes.length?`Texte rédigé : ${j.problemes.length} point(s) à vérifier`:'Texte rédigé par Claude, à relire');}
+let pptxLib=null;
+function loadPptx(){if(window.PptxGenJS)return Promise.resolve(window.PptxGenJS);return pptxLib||(pptxLib=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/pptxgen.bundle.js';s.onload=()=>ok(window.PptxGenJS);s.onerror=()=>{pptxLib=null;ko(new Error('pptxgenjs'));};document.head.appendChild(s);}));}
+async function comiteExport(d,tx,v){try{const L=await loadPptx();const pres=window.TerralisComite.pptx(L,d,tx,{version:v&&v.label,modele:v&&v.modele});
+ const name=`Comite - ${d.nom.replace(/[\\/:*?"<>|]/g,'-')} - ${v?v.label:'brouillon'}.pptx`;
+ if(window.claude&&window.claude.downloads&&window.claude.downloads.save){const blob=await pres.write({outputType:'blob'});await window.claude.downloads.save(blob,{filename:name});}
+ else await pres.writeFile({fileName:name});toast('PowerPoint exporté'+(v?` (${v.label})`:''));}catch(e){toast('Export impossible : '+(e.message||e));}}
 /* ---------- sauvegarde : export / import ---------- */
 function backupCard(){const d=DB.load();return `<div class="card" style="margin-top:16px"><div class="card-h"><h3>Sauvegarde des dossiers</h3><span class="badge st-demo">Locale à ce navigateur</span></div>
  <p class="small muted">Chaque modification est enregistrée automatiquement dans ce navigateur (${Object.keys(d.opportunites).length} opportunité(s), ${Object.keys(d.operations).length} opération(s), ${d.journal.length} événement(s) au journal). Tant que la base en ligne n'est pas branchée, exportez régulièrement une copie : vider les données du navigateur efface les dossiers.</p>
@@ -771,7 +859,7 @@ function viewSet(){
 /* ---------- routeur ---------- */
 const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Opportunités',opp:'Opportunité',operations:'Opérations',op:'Dossier d\'opération',analyse:'Analyses urbanistiques',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres'};
 const ALIAS={accueil:'tableau',parcelle:'analyse',parcelles:'opportunites',donnees:'parametres'};
-const VIEWS={tableau:viewDash,carte:()=>{refreshMap();quick();},opportunites:viewOpps,opp:a=>viewOpp(a[0]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet};
+const VIEWS={tableau:viewDash,carte:()=>{refreshMap();quick();},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet};
 const SECTION={opp:'opportunites',op:'operations',simulateur:'simulateur'};
 const NAVK={opp:'opportunites',op:'operations',simulateur:'bilan'};
 function counts(){const d=DB.load();const a=Object.keys(d.opportunites).length,b=Object.keys(d.operations).length;$('#cntOpp').textContent=a||'';$('#cntOp').textContent=b||'';}
