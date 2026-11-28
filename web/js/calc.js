@@ -1,5 +1,5 @@
-/* Solum · calculs de faisabilité et de bilan promoteur.
-   Fichier partagé par le site (window.SolumCalc) et les tests Node (globalThis.SolumCalc).
+/* Terralis · calculs de faisabilité et de bilan promoteur.
+   Fichier partagé par le site (window.TerralisCalc) et les tests Node (globalThis.TerralisCalc).
    Les valeurs de H0 sont des hypothèses de DÉMONSTRATION, non sourcées. */
 (function(g){
 const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('fr-BE',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
@@ -70,5 +70,5 @@ const METHODS={ca:'Marge sur chiffre d\'affaires',cout:'Marge sur coût de revie
 function formulaTxt(m){const base='C = construction + frais (honoraires, études, assurances, taxes, imprévus, commercialisation) + frais financiers\nk = (1 + droits + frais d\'acte) × (1 + taux × durée)\n';
  return base+({ca:'Prix vendeur max = (CA × (1 − marge CA) − C) / k',cout:'Prix vendeur max = (CA / (1 + marge coût) − C) / k',roe:'Prix vendeur max = (CA / (1 + rentabilité × part fonds propres) − C) / k',res:'Prix vendeur max = (CA − marge en € − C) / k'})[m];}
 
-g.SolumCalc={H0,HL,PCT,scenarios,bilan,METHODS,formulaTxt,fmt,eur,m2,pct};
+g.TerralisCalc={H0,HL,PCT,scenarios,bilan,METHODS,formulaTxt,fmt,eur,m2,pct};
 })(typeof window!=='undefined'?window:globalThis);

@@ -21,7 +21,7 @@ jobs:
       - name: Enregistrer les changements
         run: |
           if git diff --quiet -- data/wallonie; then echo "Aucun changement."; exit 0; fi
-          git config user.name "solum-bot"
+          git config user.name "terralis-bot"
           git config user.email "actions@users.noreply.github.com"
           git add data/wallonie
           git commit -m "Inventaire communal du $(date -u +%d/%m/%Y)"

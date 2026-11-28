@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 vm.runInThisContext(readFileSync(new URL('../web/js/calc.js', import.meta.url), 'utf8'));
-const C = globalThis.SolumCalc, h = C.H0;
+const C = globalThis.TerralisCalc, h = C.H0;
 const p = { A: 2400, hab: 1, built: 0, front: 32 };
 const S = C.scenarios(p, h);
 for (const k of ['A', 'B', 'C']) assert.ok(S[k].n > 0, `scénario ${k}`);

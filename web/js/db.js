@@ -1,0 +1,259 @@
+/* Terralis · stockage des dossiers (parcelles, opportunités, opérations).
+   Version locale : sauvegarde automatique dans le navigateur (localStorage), à chaque modification.
+   L'interface (TerralisDB.*) est celle que l'adaptateur Supabase reprendra : seules les fonctions
+   load()/persist() changeront. Fichier partagé par le site et les tests Node. */
+(function (g) {
+  const KEY = 'terralis-db-v1';
+  const VERSION = 1;
+
+  /* ---------- référentiels ---------- */
+  const OPP_STATUTS = [
+    ['nouvelle', 'Nouvelle'], ['a_etudier', 'À étudier'], ['qualifiee', 'Qualifiée'],
+    ['negociation', 'En négociation'], ['abandonnee', 'Abandonnée'], ['convertie', 'En opération'],
+  ];
+  const PHASES = [
+    { k: 'prospection', t: 'Prospection', obj: 'Identifier le terrain et prendre une première décision.',
+      check: ['Parcelles sélectionnées', 'Analyse initiale consultée', 'Première décision : poursuivre ou non'], jalon: 'Décision de qualifier' },
+    { k: 'qualification', t: 'Qualification', obj: 'Analyser le foncier, l’urbanisme, l’environnement et le territoire.',
+      check: ['Analyse foncière (limites, accès, bâti)', 'Analyse urbanistique (plan de secteur, documents communaux)', 'Contraintes environnementales (inondation, sols, patrimoine)', 'Contact préalable avec le service urbanisme'], jalon: 'Terrain qualifié' },
+    { k: 'marche', t: 'Étude de marché', obj: 'Valider les prix, la demande, les typologies et la concurrence.',
+      check: ['Prix de référence par typologie (sources citées)', 'Offre neuve et concurrence identifiées', 'Typologies cibles définies'], jalon: 'Hypothèses de prix validées' },
+    { k: 'faisabilite', t: 'Faisabilité', obj: 'Établir les scénarios, les coûts, les recettes et le bilan promoteur.',
+      check: ['Scénarios comparés', 'Coûts de construction vérifiés', 'Bilan promoteur enregistré'], jalon: 'Faisabilité validée' },
+    { k: 'decision', t: 'Décision d’investissement', obj: 'Valider en interne le prix maximum d’acquisition et la marge cible.',
+      check: ['Prix maximum d’acquisition arrêté', 'Marge cible validée', 'Accord du comité interne'], jalon: 'Feu vert pour négocier' },
+    { k: 'negociation', t: 'Négociation', obj: 'Mener les contacts, visites, offres et contre-offres.',
+      check: ['Contact avec le propriétaire ou son représentant', 'Visite du terrain', 'Offre transmise', 'Prix et conditions négociés'], jalon: 'Accord sur le prix' },
+    { k: 'acquisition', t: 'Acquisition', obj: 'Sécuriser l’achat : offre, compromis, vérifications, acte.',
+      check: ['Offre d’achat signée', 'Compromis signé', 'Conditions suspensives levées', 'Acte authentique passé'], jalon: 'Terrain acquis' },
+    { k: 'predev', t: 'Pré-développement', obj: 'Préparer les études, l’architecte, le permis et le financement.',
+      check: ['Architecte désigné', 'Études techniques lancées', 'Demande de permis préparée', 'Financement en place'], jalon: 'Prêt pour le dépôt du permis' },
+  ];
+  const ACQ_ITEMS = ['Offre d’achat', 'Lettre d’intention', 'Compromis de vente', 'Conditions suspensives', 'Documents juridiques',
+    'Titres de propriété', 'Servitudes', 'Vérification urbanistique (renseignements notariaux)', 'Études techniques (sol, pollution)',
+    'Situation hypothécaire', 'Notaire désigné', 'Acte authentique', 'Paiements'];
+  const ACQ_STATUTS = [['a_faire', 'À faire'], ['en_cours', 'En cours'], ['recu', 'Reçu / fait'], ['na', 'Sans objet']];
+  const NEGO_TYPES = [['contact', 'Contact'], ['visite', 'Visite'], ['offre', 'Offre'], ['contre_offre', 'Contre-offre'], ['accord', 'Accord'], ['note', 'Note']];
+
+  /* ---------- état ---------- */
+  let mem = null, backend = null, listeners = [];
+  const now = () => new Date().toISOString();
+  const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  function empty() { return { version: VERSION, parcelles: {}, opportunites: {}, operations: {}, journal: [], maj: now() }; }
+
+  function useBackend(b) { backend = b; mem = null; }
+  function defaultBackend() {
+    try { if (typeof localStorage !== 'undefined') return { read: () => localStorage.getItem(KEY), write: s => localStorage.setItem(KEY, s) }; } catch (e) { }
+    let s = null; return { read: () => s, write: v => { s = v; } };
+  }
+  function load() {
+    if (mem) return mem;
+    backend = backend || defaultBackend();
+    try { mem = JSON.parse(backend.read()) || empty(); } catch (e) { mem = empty(); }
+    if (!mem.version) mem = Object.assign(empty(), mem);
+    return mem;
+  }
+  let lastSave = null;
+  function persist(action, detail, refs = {}) {
+    const d = load();
+    d.maj = now();
+    if (action) d.journal.unshift({ date: d.maj, action, detail: detail || '', ...refs });
+    if (d.journal.length > 2000) d.journal.length = 2000;
+    backend.write(JSON.stringify(d));
+    lastSave = d.maj;
+    listeners.forEach(f => { try { f(d) } catch (e) { } });
+  }
+  const onChange = f => listeners.push(f);
+
+  /* ---------- parcelles ---------- */
+  // snap : photographie des données au moment de l'enregistrement (source, date, constats).
+  function upsertParcelle(p) {
+    const d = load();
+    const prev = d.parcelles[p.capakey] || {};
+    d.parcelles[p.capakey] = Object.assign({}, prev, p, { maj: now(), cree: prev.cree || now() });
+    return d.parcelles[p.capakey];
+  }
+  const parcelle = k => load().parcelles[k] || null;
+
+  /* ---------- opportunités ---------- */
+  function oppsOfParcelle(k) { return Object.values(load().opportunites).filter(o => o.parcelles.includes(k)); }
+  function createOpportunite({ parcelles, nom, source }) {
+    const d = load();
+    parcelles.forEach(upsertParcelle);
+    const keys = parcelles.map(p => p.capakey);
+    const surf = parcelles.reduce((t, p) => t + (p.surface || 0), 0);
+    const o = { id: uid('opp'), nom: nom || defaultName(parcelles), parcelles: keys, statut: 'nouvelle', responsable: '', note: '',
+      commune: [...new Set(parcelles.map(p => p.commune).filter(Boolean))].join(', '), surface: Math.round(surf),
+      source: source || '', operationId: null, cree: now(), maj: now(), historique: [] };
+    o.historique.push({ date: o.cree, action: 'Création', detail: `${keys.length} parcelle(s)` });
+    d.opportunites[o.id] = o;
+    persist('Opportunité créée', o.nom, { opportunite: o.id });
+    return o;
+  }
+  function defaultName(ps) { const p = ps[0] || {}; const base = p.libelle || p.capakey || 'Terrain'; return ps.length > 1 ? `${base} et ${ps.length - 1} autre${ps.length > 2 ? 's' : ''}` : base; }
+  function updateOpportunite(id, patch, label) {
+    const o = load().opportunites[id]; if (!o) return null;
+    const changes = Object.keys(patch).filter(k => JSON.stringify(o[k]) !== JSON.stringify(patch[k]));
+    if (!changes.length) return o;
+    Object.assign(o, patch, { maj: now() });
+    const det = label || changes.map(k => k === 'statut' ? `statut : ${statutLabel(patch.statut)}` : k).join(', ');
+    o.historique.unshift({ date: o.maj, action: 'Modification', detail: det });
+    persist('Opportunité modifiée', `${o.nom} : ${det}`, { opportunite: id });
+    return o;
+  }
+  function addParcellesToOpportunite(id, parcelles) {
+    const o = load().opportunites[id]; if (!o) return null;
+    parcelles.forEach(upsertParcelle);
+    const add = parcelles.map(p => p.capakey).filter(k => !o.parcelles.includes(k));
+    if (!add.length) return o;
+    o.parcelles.push(...add);
+    o.surface = Math.round(o.parcelles.reduce((t, k) => t + ((parcelle(k) || {}).surface || 0), 0));
+    o.commune = [...new Set(o.parcelles.map(k => (parcelle(k) || {}).commune).filter(Boolean))].join(', ');
+    o.maj = now(); o.historique.unshift({ date: o.maj, action: 'Parcelles ajoutées', detail: add.join(', ') });
+    if (o.operationId) touchOp(o.operationId, 'Parcelles ajoutées', add.join(', '));
+    persist('Parcelles ajoutées', `${o.nom} : ${add.join(', ')}`, { opportunite: id });
+    return o;
+  }
+  function removeParcelle(id, k) {
+    const o = load().opportunites[id]; if (!o || o.parcelles.length < 2) return null;
+    o.parcelles = o.parcelles.filter(x => x !== k);
+    o.surface = Math.round(o.parcelles.reduce((t, x) => t + ((parcelle(x) || {}).surface || 0), 0));
+    o.maj = now(); o.historique.unshift({ date: o.maj, action: 'Parcelle retirée', detail: k });
+    persist('Parcelle retirée', `${o.nom} : ${k}`, { opportunite: id });
+    return o;
+  }
+  function deleteOpportunite(id) {
+    const d = load(), o = d.opportunites[id]; if (!o) return;
+    if (o.operationId) { const op = d.operations[o.operationId]; if (op) op.opportunites = op.opportunites.filter(x => x !== id); }
+    delete d.opportunites[id];
+    persist('Opportunité supprimée', o.nom);
+  }
+  const statutLabel = k => (OPP_STATUTS.find(s => s[0] === k) || [k, k])[1];
+
+  /* ---------- opérations ---------- */
+  function newPhases() { return PHASES.map(p => ({ k: p.k, statut: 'a_venir', check: p.check.map(t => ({ t, fait: false })), jalon: false, responsable: '', echeance: '' })); }
+  function createOperation({ nom, opportunites = [] }) {
+    const d = load();
+    const op = { id: uid('op'), nom: nom || 'Nouvelle opération', opportunites: [], statut: 'en_cours', responsable: '', description: '',
+      phases: newPhases(), taches: [], negociation: { contact: '', coordonnees: '', prixDemande: null, prixCible: null, prixMax: null, conditions: '', evenements: [] },
+      acquisition: ACQ_ITEMS.map(t => ({ t, statut: 'a_faire', note: '', date: '' })), simulations: [], documents: [], notes: [], historique: [], cree: now(), maj: now() };
+    op.phases[0].statut = 'en_cours';
+    d.operations[op.id] = op;
+    op.historique.push({ date: op.cree, action: 'Création', detail: '' });
+    opportunites.forEach(id => linkOpp(op, id));
+    persist('Opération créée', op.nom, { operation: op.id });
+    return op;
+  }
+  function linkOpp(op, oppId) {
+    const o = load().opportunites[oppId]; if (!o) return;
+    if (o.operationId && o.operationId !== op.id) { const old = load().operations[o.operationId]; if (old) old.opportunites = old.opportunites.filter(x => x !== oppId); }
+    if (!op.opportunites.includes(oppId)) op.opportunites.push(oppId);
+    o.operationId = op.id; o.statut = 'convertie'; o.maj = now();
+    o.historique.unshift({ date: o.maj, action: 'Rattachée à une opération', detail: op.nom });
+    op.historique.unshift({ date: now(), action: 'Opportunité rattachée', detail: o.nom });
+  }
+  function addOpportuniteToOperation(opId, oppId) { const op = load().operations[opId]; if (!op) return null; linkOpp(op, oppId); op.maj = now(); persist('Opportunité rattachée', op.nom, { operation: opId }); return op; }
+  function operationParcelles(opId) {
+    const op = load().operations[opId]; if (!op) return [];
+    return [...new Set(op.opportunites.flatMap(id => (load().opportunites[id] || { parcelles: [] }).parcelles))];
+  }
+  function touchOp(id, action, detail) { const op = load().operations[id]; if (!op) return; op.maj = now(); op.historique.unshift({ date: op.maj, action, detail: detail || '' }); }
+  function updateOperation(id, patch, label) {
+    const op = load().operations[id]; if (!op) return null;
+    Object.assign(op, patch); touchOp(id, 'Modification', label || Object.keys(patch).join(', '));
+    persist('Opération modifiée', `${op.nom} : ${label || Object.keys(patch).join(', ')}`, { operation: id }); return op;
+  }
+  function setCheck(id, phaseK, i, fait) {
+    const op = load().operations[id]; const ph = op.phases.find(p => p.k === phaseK); ph.check[i].fait = !!fait;
+    autoPhase(ph); touchOp(id, fait ? 'Étape cochée' : 'Étape décochée', `${phaseTitle(phaseK)} : ${ph.check[i].t}`);
+    persist('Checklist', `${op.nom} · ${phaseTitle(phaseK)}`, { operation: id }); return op;
+  }
+  function setJalon(id, phaseK, ok) {
+    const op = load().operations[id]; const ph = op.phases.find(p => p.k === phaseK); ph.jalon = !!ok;
+    autoPhase(ph);
+    touchOp(id, ok ? 'Jalon validé' : 'Jalon annulé', `${phaseTitle(phaseK)} : ${PHASES.find(p => p.k === phaseK).jalon}`);
+    persist('Jalon', `${op.nom} · ${phaseTitle(phaseK)}`, { operation: id }); return op;
+  }
+  function setPhase(id, phaseK, patch) {
+    const op = load().operations[id]; const ph = op.phases.find(p => p.k === phaseK); Object.assign(ph, patch);
+    touchOp(id, 'Phase modifiée', `${phaseTitle(phaseK)} : ${Object.entries(patch).map(([k, v]) => k + ' ' + v).join(', ')}`);
+    persist('Phase', `${op.nom} · ${phaseTitle(phaseK)}`, { operation: id }); return op;
+  }
+  function autoPhase(ph) {
+    const done = ph.check.filter(c => c.fait).length;
+    if (ph.jalon) ph.statut = 'terminee'; else if (done > 0 && ph.statut !== 'bloquee') ph.statut = 'en_cours';
+    else if (done === 0 && ph.statut === 'terminee') ph.statut = 'en_cours';
+  }
+  const phaseTitle = k => (PHASES.find(p => p.k === k) || { t: k }).t;
+  // Avancement = éléments réellement accomplis (cases de checklist + jalons) / total. Les tâches comptent aussi.
+  function progress(op) {
+    let tot = 0, done = 0;
+    op.phases.forEach(p => { tot += p.check.length + 1; done += p.check.filter(c => c.fait).length + (p.jalon ? 1 : 0); });
+    op.taches.forEach(t => { tot++; if (t.fait) done++; });
+    return { done, tot, pct: tot ? done / tot : 0 };
+  }
+  function phaseProgress(ph) { const tot = ph.check.length + 1; const done = ph.check.filter(c => c.fait).length + (ph.jalon ? 1 : 0); return done / tot; }
+
+  /* tâches */
+  function addTache(id, t) {
+    const op = load().operations[id]; const x = { id: uid('t'), titre: t.titre, phase: t.phase || '', responsable: t.responsable || '', echeance: t.echeance || '', fait: false, cree: now() };
+    op.taches.push(x); touchOp(id, 'Tâche ajoutée', x.titre); persist('Tâche ajoutée', `${op.nom} : ${x.titre}`, { operation: id }); return x;
+  }
+  function setTache(id, tid, patch) {
+    const op = load().operations[id]; const x = op.taches.find(t => t.id === tid); Object.assign(x, patch);
+    touchOp(id, patch.fait === true ? 'Tâche terminée' : patch.fait === false ? 'Tâche rouverte' : 'Tâche modifiée', x.titre); persist('Tâche', `${op.nom} : ${x.titre}`, { operation: id }); return x;
+  }
+  function delTache(id, tid) { const op = load().operations[id]; const x = op.taches.find(t => t.id === tid); op.taches = op.taches.filter(t => t.id !== tid); touchOp(id, 'Tâche supprimée', x ? x.titre : ''); persist('Tâche supprimée', op.nom, { operation: id }); }
+
+  /* notes, documents */
+  function addNote(id, texte) { const op = load().operations[id]; const n = { id: uid('n'), date: now(), texte }; op.notes.unshift(n); touchOp(id, 'Note ajoutée', texte.slice(0, 80)); persist('Note', op.nom, { operation: id }); return n; }
+  // Documents : seules les métadonnées sont gardées en local (le fichier sera stocké dans Supabase Storage).
+  function addDocument(id, doc) { const op = load().operations[id]; const x = { id: uid('d'), nom: doc.nom, type: doc.type || '', taille: doc.taille || null, statut: doc.statut || 'recu', phase: doc.phase || '', date: now(), historique: [{ date: now(), statut: doc.statut || 'recu' }] }; op.documents.unshift(x); touchOp(id, 'Document ajouté', x.nom); persist('Document', op.nom, { operation: id }); return x; }
+  function setDocument(id, did, statut) { const op = load().operations[id]; const x = op.documents.find(d => d.id === did); x.statut = statut; x.historique.unshift({ date: now(), statut }); touchOp(id, 'Document : statut', `${x.nom} → ${statut}`); persist('Document', op.nom, { operation: id }); return x; }
+
+  /* négociation */
+  function setNego(id, patch) { const op = load().operations[id]; Object.assign(op.negociation, patch); touchOp(id, 'Négociation modifiée', Object.keys(patch).join(', ')); persist('Négociation', op.nom, { operation: id }); return op.negociation; }
+  function addNegoEvent(id, e) {
+    const op = load().operations[id]; const x = { id: uid('e'), date: e.date || now().slice(0, 10), type: e.type, montant: e.montant ?? null, par: e.par || '', texte: e.texte || '', saisi: now() };
+    op.negociation.evenements.push(x); op.negociation.evenements.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.saisi < b.saisi ? -1 : 1);
+    touchOp(id, 'Négociation : ' + (NEGO_TYPES.find(t => t[0] === x.type) || [0, x.type])[1], x.montant != null ? `${x.montant} €` : x.texte.slice(0, 60));
+    persist('Négociation', op.nom, { operation: id }); return x;
+  }
+  function setAcq(id, i, patch) { const op = load().operations[id]; Object.assign(op.acquisition[i], patch); touchOp(id, 'Acquisition', `${op.acquisition[i].t} : ${patch.statut || 'note'}`); persist('Acquisition', op.nom, { operation: id }); return op.acquisition[i]; }
+
+  /* simulations versionnées : photographie complète des entrées et résultats */
+  function saveSimulation(id, sim) {
+    const op = load().operations[id]; const n = op.simulations.length + 1;
+    const x = Object.assign({ id: uid('s'), version: n, date: now(), label: sim.label || `Version ${n}` }, clone(sim));
+    op.simulations.unshift(x); touchOp(id, 'Simulation enregistrée', `${x.label} · ${x.scenario} · ${x.methode}`);
+    persist('Simulation enregistrée', `${op.nom} : ${x.label}`, { operation: id }); return x;
+  }
+
+  function deleteOperation(id) {
+    const d = load(), op = d.operations[id]; if (!op) return;
+    op.opportunites.forEach(oid => { const o = d.opportunites[oid]; if (o) { o.operationId = null; o.statut = 'qualifiee'; } });
+    delete d.operations[id]; persist('Opération supprimée', op.nom);
+  }
+
+  /* sauvegarde manuelle : export / import JSON */
+  function exportJSON() { return JSON.stringify(load(), null, 2); }
+  function importJSON(s) { const d = JSON.parse(s); if (!d || typeof d !== 'object' || !d.opportunites || !d.operations) throw new Error('Fichier non reconnu'); mem = Object.assign(empty(), d); persist('Import d’une sauvegarde', ''); }
+
+  /* reprise des anciennes « opportunités » (clé solum-opps, une parcelle par entrée) */
+  function migrateLegacy(legacy, lookup) {
+    const d = load(); if (d.migrated || !legacy) { return 0; }
+    let n = 0; const map = { 'Repérée': 'nouvelle', 'Visitée': 'a_etudier', 'Contact propriétaire': 'negociation', 'Offre': 'negociation', 'Abandonnée': 'abandonnee' };
+    for (const [k, v] of Object.entries(legacy)) {
+      if (oppsOfParcelle(k).length) continue; const p = lookup(k); if (!p) continue;
+      const o = createOpportunite({ parcelles: [p], source: 'reprise' }); o.statut = map[v.statut] || 'nouvelle'; o.note = v.note || ''; n++;
+    }
+    d.migrated = true; persist(n ? 'Reprise des anciennes opportunités' : '', `${n}`); return n;
+  }
+
+  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, PHASES, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+    upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
+    createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
+    addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,
+    exportJSON, importJSON, migrateLegacy, _reset: () => { mem = empty(); persist(); } };
+})(typeof window !== 'undefined' ? window : globalThis);

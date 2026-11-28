@@ -1,4 +1,4 @@
-# Solum, prospection foncière en Wallonie
+# Terralis, prospection foncière en Wallonie
 
 Plateforme de prospection foncière et d'analyse immobilière pour la Belgique, en commençant par la Wallonie :
 identifier une parcelle, comprendre ce que les règles permettent, simuler une opération, calculer le prix maximum du terrain.
@@ -10,7 +10,7 @@ les hypothèses de démonstration sont signalées comme telles.
 
 | Dossier | Rôle |
 |---|---|
-| `web/` | Le site. `index.html` : l'application ; `css/solum.css` : système de design ; `js/calc.js` : scénarios et bilan ; `js/spw.js` : client des services du SPW. |
+| `web/` | Le site. `index.html` : l'application ; `css/terralis.css` : système de design ; `js/calc.js` : scénarios et bilan ; `js/spw.js` : client des services du SPW. |
 | `functions/api/spw/` | Relais Cloudflare vers geoservices.wallonie.be (le SPW ne permet pas l'appel direct depuis un navigateur). |
 | `supabase/migrations/` | Schéma de la base (PostGIS, comptes, opportunités, bilans, réglementation communale). |
 | `scripts/inventaire.mjs` | Inventaire de la réglementation communale des 262 communes wallonnes. |
@@ -34,6 +34,6 @@ npm run dev         # site + relais en local (wrangler)
 
 ## Identité visuelle
 
-Le système de design est dans `web/css/solum.css` : jetons de couleur (blanc, bleu doux, vert sauge, beige),
+Le système de design est dans `web/css/terralis.css` : jetons de couleur (blanc, bleu doux, vert sauge, beige),
 typographie Inter, espacements en base 4, rayons, ombres légères, puis composants (boutons, champs, cartes,
 tableaux, badges, segments, carte interactive, bilan, pipeline) et règles responsive.

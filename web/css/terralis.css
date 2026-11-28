@@ -1,5 +1,5 @@
 /* =====================================================================
-   Solum · système de design
+   Terralis · système de design
    Blanc lumineux, nuances de bleu, touches de vert sauge. Less is more.
    ===================================================================== */
 
@@ -367,3 +367,53 @@ ul.items li:first-child{border-top:0}
   .stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-8.75em;color:var(--mute);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
   .stack td:empty{display:none}
 }
+
+/* ---------- 10. Dossiers : opportunités et opérations ---------- */
+.sb a.nl .cnt{margin-left:auto;font-size:11px;font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+.saveind{display:flex;align-items:center;gap:7px;font-size:var(--fs-xs);color:var(--mute);white-space:nowrap}
+.prog{display:inline-block;height:5px;border-radius:5px;background:var(--line);overflow:hidden;vertical-align:middle}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--sage));border-radius:5px;transition:width var(--t-med) var(--ease)}
+.kpi-btn{display:block;text-align:left;height:auto;color:inherit;font-weight:400;cursor:pointer}
+.kpi-btn:hover{background:var(--surface);border-color:var(--blue-100);box-shadow:var(--sh-2)}
+.kpi-btn.on{background:var(--blue-50);border-color:var(--blue-100)}
+.filters{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center}
+.filters>*{flex:1 1 150px}
+.filters>button{flex:0 0 auto}
+.col.drop{outline:2px dashed var(--blue);outline-offset:-4px}
+.op[draggable]{cursor:grab}
+ul.tl{list-style:none;margin:0;padding:0;position:relative}
+ul.tl li{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs-md)}
+ul.tl li:first-child{border-top:0}
+ul.tl.nego li{grid-template-columns:90px 1fr}
+.optabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin:0 0 var(--s5);scrollbar-width:none}
+.optabs a{flex:none;padding:10px 12px;font-size:var(--fs-md);font-weight:500;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.optabs a:hover{color:var(--ink);text-decoration:none}
+.optabs a.on{color:var(--navy);border-bottom-color:var(--blue-600)}
+.title-in{font-size:var(--fs-2xl);font-weight:600;color:var(--navy);border:1px solid transparent;background:transparent;height:auto;padding:2px 6px;margin-left:-7px;letter-spacing:-.01em}
+.title-in:hover{border-color:var(--line)}
+.opcard{display:block;color:inherit;transition:box-shadow var(--t-fast),transform var(--t-fast),border-color var(--t-fast)}
+.opcard:hover{text-decoration:none;box-shadow:var(--sh-2);border-color:var(--blue-100);transform:translateY(-1px)}
+.opcard .prog{width:100%}
+.phases{display:flex;flex-direction:column;gap:6px}
+.phase{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.phase summary{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;list-style:none}
+.phase summary::-webkit-details-marker{display:none}
+.phase summary:hover{background:var(--subtle)}
+.phase .ph-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-xs);font-weight:600;background:var(--subtle);color:var(--text-2);flex:none}
+.phase.terminee .ph-n{background:var(--sage-50);color:var(--sage-700)}
+.phase.en_cours .ph-n{background:var(--blue-50);color:var(--blue-600)}
+.phase .ph-t{flex:1;font-weight:500;color:var(--navy);font-size:var(--fs-md)}
+.phase .ph-b{padding:4px 14px 14px 44px}
+.chk.jalon{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
+ul.tasks{list-style:none;margin:10px 0 0;padding:0}
+ul.tasks li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+ul.tasks li:first-child{border-top:0}
+ul.tasks li.done span{color:var(--mute);text-decoration:line-through}
+dialog{border:1px solid var(--line);border-radius:var(--r-lg);padding:0;box-shadow:var(--sh-3);width:min(520px,calc(100% - 32px));color:var(--ink)}
+dialog::backdrop{background:rgba(30,43,59,.28);backdrop-filter:blur(2px)}
+dialog[open]{animation:viewIn var(--t-med) var(--ease)}
+.dlg{padding:var(--s5)}
+.dlg-b{max-height:60vh;overflow:auto}
+@media (max-width:760px){.saveind{display:none}ul.tasks li{grid-template-columns:1fr auto}ul.tasks li .xs{grid-column:1/-1}}
+.m-panel .pf>.icon{flex:0 0 36px}
+.m-panel .pf>*{min-width:0}

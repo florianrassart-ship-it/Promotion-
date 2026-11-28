@@ -1,4 +1,4 @@
--- Socle Solum : PostGIS, comptes, parcelles analysées, opportunités, bilans, réglementation communale.
+-- Socle Terralis : PostGIS, comptes, parcelles analysées, opportunités, bilans, réglementation communale.
 -- Coordonnées en Lambert belge 72 (EPSG:31370), comme les services du SPW.
 -- Principe : on ne stocke que les parcelles réellement analysées, pas tout le cadastre (quota gratuit).
 
