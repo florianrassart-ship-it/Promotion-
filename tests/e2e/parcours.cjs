@@ -27,7 +27,7 @@ const step = (n, t) => { ok.push(`✓ ${n}. ${t}`); console.log(`✓ ${n}. ${t}`
       for (let k = 0; k < 400; k++) { const px = r.x + r.width * ((k % 20) + .5) / 20, py = r.y + r.height * (Math.floor(k / 20) + .5) / 20; const h = document.elementFromPoint(px, py); if (h && h.dataset && h.dataset.i == i) return { x: px, y: py }; } return { x, y }; }, [i, box.x, box.y]);
     if (mod) await p.keyboard.down('Shift'); await p.mouse.click(pt.x, pt.y); if (mod) await p.keyboard.up('Shift');
   };
-  await p.goto(U + '#carte', { waitUntil: 'networkidle' });
+  await p.goto(U + '#carte/zone', { waitUntil: 'networkidle' });
   await p.evaluate(() => localStorage.clear()); await p.reload({ waitUntil: 'networkidle' });
   // choisir trois parcelles visibles et entièrement dans le cadre
   const idx = await p.evaluate(() => { const W = innerWidth, H = innerHeight; return [...document.querySelectorAll('#map path[data-i]')].map(e => ({ i: +e.dataset.i, r: e.getBoundingClientRect() })).filter(o => o.r.x > 260 && o.r.right < W - 400 && o.r.y > 200 && o.r.bottom < H - 140 && o.r.width > 25 && o.r.height > 25).slice(0, 3).map(o => o.i); });
@@ -52,7 +52,7 @@ const step = (n, t) => { ok.push(`✓ ${n}. ${t}`); console.log(`✓ ${n}. ${t}`
   if (OUT) await p2.screenshot({ path: path.join(OUT, '03-dossier.png'), fullPage: true });
 
   // Test 4 : sélection multiple sur la carte puis rattachement à l'opération existante
-  await p2.goto(U + '#carte'); await p2.waitForTimeout(300);
+  await p2.goto(U + '#carte/zone'); await p2.waitForTimeout(300);
   const cp = async (i, mod) => { const pt = await p2.evaluate(i => { const el = document.querySelector(`#map path[data-i="${i}"]`); const r = el.getBoundingClientRect(); for (let k = 0; k < 400; k++) { const px = r.x + r.width * ((k % 20) + .5) / 20, py = r.y + r.height * (Math.floor(k / 20) + .5) / 20; const h = document.elementFromPoint(px, py); if (h && h.dataset && h.dataset.i == i) return { x: px, y: py }; } }, i); if (mod) await p2.keyboard.down('Shift'); await p2.mouse.click(pt.x, pt.y); if (mod) await p2.keyboard.up('Shift'); };
   await cp(idx[1]); await cp(idx[2], true); await p2.waitForTimeout(150);
   assert.match(await p2.textContent('#quick'), /2 parcelles/);
