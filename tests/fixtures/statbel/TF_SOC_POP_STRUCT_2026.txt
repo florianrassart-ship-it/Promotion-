@@ -1,0 +1,7 @@
+﻿CD_MUNTY_REFNIS|TX_MUNTY_DESCR_NL|TX_MUNTY_DESCR_FR|CD_DSTR_REFNIS|TX_ADM_DSTR_DESCR_NL|TX_ADM_DSTR_DESCR_FR|CD_PROV_REFNIS|TX_PROV_DESCR_NL|TX_PROV_DESCR_FR|CD_RGN_REFNIS|TX_RGN_DESCR_NL|TX_RGN_DESCR_FR|CD_SEX|CD_NATLTY|TX_NATLTY_FR|TX_NATLTY_NL|CD_CIV_STS|TX_CIV_STS_FR|TX_CIV_STS_NL|CD_AGE|MS_POPULATION|CD_YEAR
+92094|Namen|Namur|92000|x|x|90000|Provincie Namen|Province de Namur|03000|x|Région wallonne|M|BEL|Belges|Belgen|20|Marié|Gehuwd|10|1000|2026
+92094|Namen|Namur|92000|x|x|90000|Provincie Namen|Province de Namur|03000|x|Région wallonne|F|BEL|Belges|Belgen|10|Célibataire|x|30|2000|2026
+92094|Namen|Namur|92000|x|x|90000|Provincie Namen|Province de Namur|03000|x|Région wallonne|F|ETR|Étrangers|x|10|Célibataire|x|70|500|2026
+92094|Namen|Namur|92000|x|x|90000|Provincie Namen|Province de Namur|03000|x|Région wallonne|M|BEL|Belges|x|10|Célibataire|x|85|100|2026
+11001|Aartselaar|Aartselaar|11000|x|x|10000|x|x|02000|x|Région flamande|M|BEL|Belges|x|10|x|x|30|50|2026
+92035|La Bruyère|La Bruyère|92000|x|x|90000|Provincie Namen|Province de Namur|03000|x|Région wallonne|M|BEL|Belges|x|10|x|x|40|400|2026

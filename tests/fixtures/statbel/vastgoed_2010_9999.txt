@@ -1,0 +1,16 @@
+CD_YEAR|CD_TYPE_NL|CD_TYPE_FR|CD_REFNIS|CD_REFNIS_NL|CD_REFNIS_FR|CD_PERIOD|CD_CLASS_SURFACE|MS_TOTAL_TRANSACTIONS|MS_P_25|MS_P_50_median|MS_P_75|CD_niveau_refnis
+2025|Huizen met 2 of 3 gevels (gesloten + halfopen bebouwing)|Maisons avec 2 ou 3 façades (type fermé + type demi-fermé)|92094|NAMEN|NAMUR|S1|totaal / total|201|215000|260000|320000|5
+2025|Huizen met 2 of 3 gevels (gesloten + halfopen bebouwing)|Maisons avec 2 ou 3 façades (type fermé + type demi-fermé)|92094|NAMEN|NAMUR|S2|totaal / total|220|219000|269000|335000|5
+2025|Huizen met 2 of 3 gevels (gesloten + halfopen bebouwing)|Maisons avec 2 ou 3 façades (type fermé + type demi-fermé)|92094|NAMEN|NAMUR|Y|totaal / total|421|215000|265000|325000|5
+2025|Huizen met 2 of 3 gevels (gesloten + halfopen bebouwing)|Maisons avec 2 ou 3 façades (type fermé + type demi-fermé)|92094|NAMEN|NAMUR|Q1|totaal / total|100|215000|260000|320000|5
+2025|Huizen met 4 of meer gevels (open bebouwing)|Maisons avec 4 ou plus de façades (type ouvert)|92094|NAMEN|NAMUR|Y|totaal / total|411|295000|360000|450000|5
+2025|Alle huizen met 2, 3, 4 of meer gevels (excl. appartementen)|Toutes les maisons avec 2, 3, 4 ou plus de façades (excl. appartements)|92094|NAMEN|NAMUR|Y|totaal / total|832|240000|305000|390000|5
+2025|Appartementen|Appartements|92094|NAMEN|NAMUR|S1|totaal / total|303|149000|199000|260000|5
+2025|Appartementen|Appartements|92094|NAMEN|NAMUR|S2|totaal / total|268|159000|215000|280000|5
+2025|Appartementen|Appartements|92094|NAMEN|NAMUR|Y|totaal / total|571|152500|205000|275000|5
+2026|Huizen met 2 of 3 gevels (gesloten + halfopen bebouwing)|Maisons avec 2 ou 3 façades (type fermé + type demi-fermé)|92094|NAMEN|NAMUR|S1|totaal / total|206|221000|265000|330000|5
+2026|Huizen met 4 of meer gevels (open bebouwing)|Maisons avec 4 ou plus de façades (type ouvert)|92094|NAMEN|NAMUR|S1|totaal / total|155|300000|355000|467500|5
+2026|Alle huizen met 2, 3, 4 of meer gevels (excl. appartementen)|Toutes les maisons avec 2, 3, 4 ou plus de façades (excl. appartements)|92094|NAMEN|NAMUR|S1|totaal / total|361|249000|300000|385000|5
+2026|Appartementen|Appartements|92094|NAMEN|NAMUR|S1|totaal / total|301|150000|215000|265000|5
+2025|Appartementen|Appartements|90000|PROVINCE DE NAMUR|PROVINCE DE NAMUR|Y|totaal / total|2000|150000|200000|260000|3
+2025|Appartementen|Appartements|11001|AARTSELAAR|AARTSELAAR|Y|totaal / total|50|200000|250000|300000|5
