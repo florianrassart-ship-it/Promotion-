@@ -350,7 +350,7 @@ const MODS=[['Carte de toute la Wallonie','st-ok','Opérationnel en ligne','Phot
  ['Inventaire réglementaire communal','st-ok','262 communes','2 382 documents communaux et 52 218 permis d\'urbanisation inventoriés, mise à jour mensuelle.'],
  ['Prescriptions communales chiffrées','st-check','En préparation','Gabarits et densités : lecture des documents, extraction citée, puis validation humaine.'],
  ['Photo aérienne et fond de plan','st-ok','Opérationnel (en direct)','Orthophotos les plus récentes et fond de plan du SPW, chargés directement depuis le Géoportail ; message si le service ne répond pas.'],
- ['Marché immobilier','st-check','Source externe nécessaire','Statistiques SPF Finances et Statbel par commune ; transactions individuelles non publiques.'],
+ ['Marché, démographie et concurrence','st-ok','Opérationnel en ligne','Onglet Marché des projets : prix de transaction Statbel par commune (mise à jour mensuelle), population, ménages et revenus jusqu\'au secteur statistique, avis d\'enquête des communes iMio, permis d\'urbanisation proches, logements neufs certifiés, références de l\'équipe ; « Utiliser comme hypothèse » vers le bilan avec la source.'],
  ['Environnement du terrain','st-todo','À venir','Hauteurs voisines (LiDAR), arrêts TEC, commerces et équipements.']];
 function dashTop(){const d=DB.load(),today=new Date().toISOString().slice(0,10),in7=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
  const ops=Object.values(d.operations),opps=Object.values(d.opportunites);const actifs=ops.filter(o=>!['cloture','abandonne'].includes(DB.etapeOf(o).k));
@@ -570,8 +570,9 @@ const STATUTS=['Repérée','Visitée','Contact propriétaire','Offre','Abandonn�
 function bestOf(p){const S=scenarios(p);return Object.values(S).map(v=>({v,r:bilan(v,'ca')})).filter(x=>x.r&&x.r.L>0).sort((a,b)=>b.r.L-a.r.L)[0];}
 
 /* ---------- hypothèses ---------- */
-function hypInputs(keys){return `<div class="hyp">${keys.map(k=>`<div><label for="h-${k}">${HL[k][0]} <span class="faint">&nbsp;${HL[k][1]}</span></label><input id="h-${k}" data-h="${k}" type="number" step="any" value="${PCT.has(k)?+(HYP[k]*100).toFixed(2):HYP[k]}"></div>`).join('')}</div>`;}
-function bindHyp(root,cb){root.querySelectorAll('[data-h]').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.h;const v=parseFloat(inp.value);if(!Number.isFinite(v))return;HYP[k]=PCT.has(k)?v/100:v;store.set('terralis-hyp',HYP);cb();});}
+const hypSrc=k=>{const s=store.get('terralis-hyp-src',{})[k];return s&&s.valeur===HYP[k]?`<span class="badge st-ok plain" title="Ajoutée le ${esc(s.date)}">${esc(s.label)}</span>`:'';};
+function hypInputs(keys){return `<div class="hyp">${keys.map(k=>`<div><label for="h-${k}">${HL[k][0]} <span class="faint">&nbsp;${HL[k][1]}</span> ${hypSrc(k)}</label><input id="h-${k}" data-h="${k}" type="number" step="any" value="${PCT.has(k)?+(HYP[k]*100).toFixed(2):HYP[k]}"></div>`).join('')}</div>`;}
+function bindHyp(root,cb){root.querySelectorAll('[data-h]').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.h;const v=parseFloat(inp.value);if(!Number.isFinite(v))return;HYP[k]=PCT.has(k)?v/100:v;store.set('terralis-hyp',HYP);const hs=store.get('terralis-hyp-src',{});if(hs[k]){delete hs[k];store.set('terralis-hyp-src',hs);}cb();});}
 const demoNote=`<div class="alert warn" style="margin-bottom:16px"><span><b>Hypothèses de démonstration.</b> Les coûts et prix par défaut ne sont pas sourcés : remplacez-les par vos ratios dans Paramètres. Ils sont gardés dans ce navigateur.</span></div>`;
 
 /* ---------- simulateur et bilan : en-têtes ---------- */
@@ -805,7 +806,7 @@ function todo(what,why){return `<div class="card empty">${ic('doc')}<h3>${what}<
 function tabDot(op,k,ks){const n=op.negociation||{};const demo=sim=>sim&&window.TerralisComite&&window.TerralisComite.clesDemo(sim.hypotheses||{},sim.scenario).length>0;
  switch(k){case 'site':return ks.length?['ok','Parcelles renseignées']:['vide','Aucune parcelle'];
   case 'urbanisme':return ks.length?(ks.every(x=>zoneIdx(x)>=0||(DB.parcelle(x)||{}).constats)?['part','Données régionales : à confirmer par la commune']:['vide','Analyse manquante']):['vide','Aucune parcelle'];
-  case 'marche':return ['vide','Module non connecté'];
+  case 'marche':return !ks.length?['vide','Aucune parcelle']:(op.references||[]).length?['ok','Données publiques et références de l\'équipe']:['part','Données publiques automatiques ; aucune référence de l\'équipe'];
   case 'bilan':return op.simulations.length?(demo(op.simulations[0])?['part','Dernière simulation sur hypothèses de démonstration']:['ok','Simulation enregistrée']):['vide','Aucune simulation'];
   case 'negociation':return n.prixDemande||n.evenements&&n.evenements.length?['ok','Négociation suivie']:['vide','Rien de saisi'];
   case 'planning':return op.taches.length||op.documents.length?['ok','Tâches ou documents']:['vide','Aucune tâche ni document'];
@@ -824,12 +825,15 @@ function viewOp(id,tab='apercu'){tab=OPTAB_ALIAS[tab]||tab;
   d.querySelector('#abOk').onclick=ev=>{const m=d.querySelector('#abM').value.trim();if(!m){ev.preventDefault();d.querySelector('#abM').reportValidity();return;}DB.updateOperation(id,{etape:'abandonne',motifAbandon:m},'abandon : '+m);viewOp(id,tab);};};
  ({apercu:opApercu,site:opFoncier,urbanisme:opUrba,bilan:opFaisa,planning:opDocs,journal:opHist,
   negociation:o=>{$('#opBody').innerHTML='<div id="opNegoB"></div><div id="opAcqB" style="margin-top:16px"></div>';opNego(o,$('#opNegoB'));opAcq(o,$('#opAcqB'));},
-  marche:()=>$('#opBody').innerHTML=`<div class="grid3">${todo('Démographie et territoire','Population, ménages, âges et revenus par commune et secteur statistique (Statbel, IWEPS). Aucune donnée n\'est affichée tant qu\'elle n\'est pas connectée.')}
-   ${todo('Marché immobilier','Prix médians de transaction par commune (Statbel, SPF Finances), à distinguer des prix affichés et des estimations, avec « Utiliser comme hypothèse ».')}
-   ${todo('Concurrence','Projets proches saisis avec source, date, programme et statut. Il n\'existe pas de base régionale centralisée des permis : saisie manuelle ou avis d\'enquête publics.')}</div>
-   <p class="xs faint" style="margin-top:10px">Le programme retenu se choisit aujourd'hui dans l'onglet Bilan (scénarios A à D).</p>`,
+  marche:o=>opMarche(o),
   presentation:()=>viewComite($('#opBody'),{type:'operation',id})}[tab]||opApercu)(op);
 }
+// Onglet Marché et programme : module web/js/marche.js (données ouvertes Statbel, IWEPS, SPW, communes)
+let MARCHE=null;
+function setHyp(k,v,label){HYP[k]=v;store.set('terralis-hyp',HYP);const s=store.get('terralis-hyp-src',{});s[k]={label,valeur:v,date:new Date().toISOString().slice(0,10)};store.set('terralis-hyp-src',s);}
+async function opMarche(op){const b=$('#opBody');try{MARCHE=MARCHE||await import('./js/marche.js');
+ await MARCHE.render(b,{op,DB,esc,eur,fmt,dialog,toast,H0,HL,HYP,viewOp,setHyp:(k,v,label)=>{setHyp(k,v,label);DB.updateOperation(op.id,{},`hypothèse « ${HL[k][0]} » = ${fmt(v)} ${HL[k][1]} (${label})`);}});}
+ catch(e){b.innerHTML=`<div class="card"><div class="alert warn"><span>Module Marché indisponible : ${esc(e.message||e)}</span></div></div>`;}}
 function opApercu(op){const id=op.id;const b=$('#opBody');
  b.innerHTML=`<div class="split"><div class="card"><div class="card-h"><h3>Phases</h3><span class="small faint">Avancement calculé sur les étapes et jalons cochés</span></div>
   <div class="phases">${DB.PHASES.map((P0,i)=>{const ph=op.phases[i];const pp=DB.phaseProgress(ph,op);return `<details class="phase ${ph.statut}" ${ph.statut==='en_cours'?'open':''}><summary><span class="ph-n">${i+1}</span><span class="ph-t">${P0.t}</span><span class="badge ${({a_venir:'st-todo',en_cours:'st-check',bloquee:'st-bad',terminee:'st-ok'})[ph.statut]}">${PH_ST.find(s=>s[0]===ph.statut)[1]}</span>${bar(pp,70)}</summary>

@@ -1,0 +1,64 @@
+// Tests du module Marché (calculs purs) et de la préparation des fichiers Statbel.
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import * as M from '../web/js/marche.js';
+import { run, simplify, typeBien, isWallon } from '../scripts/statbel.mjs';
+
+// géométrie
+const sq = [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]];
+assert.deepEqual(M.centroid(sq).map(Math.round), [5, 5]);
+assert.ok(M.inRings(5, 5, sq)); assert.ok(!M.inRings(15, 5, sq));
+assert.ok(!M.inRings(5, 5, [...sq, [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]]), 'trou');
+console.log('✓ centre, point dans polygone (avec trou)');
+
+// préparation Statbel sur les fichiers témoins
+const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-'));
+const r = run('tests/fixtures/statbel', out);
+assert.equal(r.n, 2, 'seules les communes wallonnes sont gardées (Namur, La Bruyère)');
+const c = JSON.parse(fs.readFileSync(path.join(out, 'communes/92094.json'), 'utf8'));
+assert.equal(c.nom, 'Namur'); assert.equal(c.secteurs.length, 3);
+assert.equal(c.prix.filter(p => p[1] === 'Q1').length, 0, 'trimestres écartés');
+assert.ok(c.prix.every(p => p.length === 7));
+assert.equal(c.population[2026].total, 3600); assert.equal(c.population[2016].total, 3000);
+assert.equal(c.population[2026].ages['80+'], 100);
+assert.deepEqual(c.terrains.at(-1), [2014, 53.04]);
+assert.equal(c.sources.prix.periode, "jusqu'au 1er semestre 2026");
+assert.ok(!JSON.stringify(c).includes('genere'), 'pas de date de génération dans les fichiers communaux');
+assert.ok(JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8')).genere);
+assert.equal(typeBien('Maisons avec 2 ou 3 façades (type fermé + type demi-fermé)'), 'maisons_2_3');
+assert.ok(isWallon('25005') && isWallon('92094') && !isWallon('11001') && !isWallon('21004'));
+assert.ok(simplify([[0, 0], [5, 0.1], [10, 0], [10, 10], [0, 10], [0, 0]], 1).length === 5);
+console.log('✓ préparation Statbel : filtre wallon, prix semestriels, âges, 10 ans, terrains, secteurs');
+
+// secteur du projet
+const s = M.secteurDe(185300, 128600, c.secteurs); assert.equal(s && s.code, '92094A001');
+assert.equal(M.secteurDe(0, 0, c.secteurs), null);
+console.log('✓ secteur statistique trouvé par le centre des parcelles');
+
+// prix
+const p = M.resumePrix(c.prix);
+assert.equal(p.appartements.annuel.p50, 205000); assert.equal(p.appartements.annuel.annee, 2025);
+assert.equal(p.appartements.semestre.p50, 215000); assert.equal(p.appartements.semestre.annee, 2026);
+assert.equal(p.appartements.evol1, null, 'pas de 2024 dans le témoin : pas d\'évolution inventée');
+const faible = M.resumePrix([[2024, 'Y', 'appartements', 8, 1, 100, 2], [2025, 'Y', 'appartements', 9, 1, 110, 2]]);
+assert.ok(faible.appartements.annuel.faible); assert.ok(Math.abs(faible.appartements.evol1 - 0.1) < 1e-9);
+assert.equal(M.versM2(205000, 85), 2410);
+const t = M.resumeTerrains(c.terrains); assert.equal(t.annee, 2014); assert.ok(Math.abs(t.evol1 - (53.04 / 54.36 - 1)) < 1e-9);
+console.log('✓ prix médians, dernier semestre, échantillon faible (< 10 ventes), conversion €/m²');
+
+// avis communaux
+assert.deepEqual(M.programme('<p>Construction d\'un immeuble de 24 appartements et 3 commerces</p>, 24 appartements'), ['24 appartements', '3 commerces']);
+assert.deepEqual(M.programme('Permis d\'urbanisme n° 4836 - rue 12'), []);
+assert.equal(M.statutAvis({ title: 'Urbanisme - Annonce de projet' }), 'Annonce de projet');
+assert.equal(M.statutAvis({ title: 'Avis d\'enquête publique - Gauquier' }), 'Enquête publique');
+assert.ok(M.avisUrbanisme({ title: 'Avis d\'enquête publique', description: 'demande de permis d\'urbanisme pour la transformation d\'une habitation' }));
+assert.ok(!M.avisUrbanisme({ title: 'Enquête publique : Espèces Exotiques Envahissantes (EEE)' }));
+console.log('✓ avis communaux : programme lu tel qu\'écrit, statut, filtre urbanisme');
+
+// échelles
+const idx = JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8')).communes;
+assert.equal(idx['92094'].province, '90000'); assert.equal(idx['92094'].provinceNom, 'Province de Namur');
+const a = M.agregerPop(['92094', '92035', '99999'], idx);
+assert.equal(a.pop.total, 4000); assert.ok(Math.abs(a.pop.evol - (4000 / 3380 - 1)) < 1e-9); assert.equal(a.an, 2026); assert.equal(a.an0, 2016);
+assert.deepEqual(M.agregerWalstat(['92094', '1'], { 92094: { x: '3' } }, ['x']), { x: 3 });
+console.log('✓ agrégation des communes pour les rayons et la province');

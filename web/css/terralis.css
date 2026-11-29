@@ -449,3 +449,4 @@ a.kpi:hover{border-color:var(--blue-600)}.kpi .v.neg{color:var(--rose-700)}
 @media (max-width:1180px){.optabs{flex-wrap:wrap}}
 .optabs .ts{display:none}
 @media (max-width:1599px){.optabs .tl{display:none}.optabs .ts{display:inline}}
+table.kv.ech th{width:auto;white-space:normal}table.kv.ech thead th{color:var(--text-2);font-size:var(--fs-xs);font-weight:500;text-align:end}table.kv.ech td{white-space:nowrap}
