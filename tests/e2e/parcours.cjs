@@ -63,7 +63,7 @@ const step = (n, t) => { ok.push(`✓ ${n}. ${t}`); console.log(`✓ ${n}. ${t}`
   assert.equal(nParc, 3); step(4, 'Deux parcelles ajoutées par sélection multiple à la même opération (3 parcelles au total)');
 
   // Test 5 et 6 : bilan sur l'ensemble, modification, enregistrement de deux versions, restauration
-  await p2.click('#opTabs a:has-text("Faisabilité")'); await p2.waitForSelector('#fBil'); await p2.click('#fBil');
+  await p2.click('#opTabs a:has-text("Bilan")'); await p2.waitForSelector('#fBil'); await p2.click('#fBil');
   await p2.waitForSelector('#heroV, #hero .big'); await p2.waitForTimeout(400);
   const v1 = await p2.textContent('#hero .big');
   await p2.click('button:has-text("Enregistrer dans une opération")'); await p2.fill('#sL', 'Prix de base'); await p2.click('#sOk'); await p2.waitForTimeout(200);

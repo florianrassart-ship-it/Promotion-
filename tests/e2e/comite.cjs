@@ -39,12 +39,20 @@ const step = t => console.log('✓ ' + t);
   const ids = await p.evaluate(ks => { const DB = window.TerralisDB; const o = DB.createOpportunite({ parcelles: ks.map(k => ({ capakey: k, libelle: k, commune: 'Namur', surface: 1000, origine: 'zone-test', date: '2026-11-28' })) }); const op = DB.createOperation({ nom: 'Essai comité', opportunites: [o.id] }); return { o: o.id, op: op.id }; }, [D.P[0][0], D.P[1][0]]);
 
   // simulation enregistrée par le parcours normal
-  await p.goto(U + `#op/${ids.op}/faisabilite`); await p.click('#fBil'); await p.waitForSelector('#bilanV button:has-text("Enregistrer dans une opération")');
+  await p.goto(U + `#op/${ids.op}/bilan`); await p.click('#fBil'); await p.waitForSelector('#bilanV button:has-text("Enregistrer dans une opération")');
   await p.click('#bilanV button:has-text("Enregistrer dans une opération")'); await p.click('#sOk');
   const nSim = await p.evaluate(id => window.TerralisDB.load().operations[id].simulations.length, ids.op); assert.equal(nSim, 1); step('simulation enregistrée dans l\'opération');
 
   await p.goto(U + `#op/${ids.op}/presentation`); await p.waitForSelector('#cmIA');
-  assert.ok(await p.isVisible('text=Bilan fondé sur des valeurs de démonstration'), 'alerte démo'); step('écran de relecture affiché, alerte valeurs de démonstration');
+  assert.ok(await p.isVisible('text=Export bloqué : le bilan repose sur des valeurs de démonstration'), 'alerte démo');
+  assert.ok(await p.isDisabled('#cmPptx'), 'export bloqué en démonstration'); step('hypothèses de démonstration : alerte et export PowerPoint bloqué');
+
+  // ratios propres à la société (toutes les valeurs de démonstration remplacées), nouvelle simulation
+  await p.evaluate(() => { const H = window.TerralisCalc.H0, h = {}; for (const [k, v] of Object.entries(H)) h[k] = typeof v === 'number' ? Math.round(v * 1.02 * 1e4) / 1e4 : v; localStorage.setItem('terralis-hyp', JSON.stringify(h)); });
+  await p.goto(U + `#op/${ids.op}/bilan`); await p.reload({ waitUntil: 'networkidle' }); await p.click('#fBil'); await p.waitForSelector('#bilanV button:has-text("Enregistrer dans une opération")');
+  await p.click('#bilanV button:has-text("Enregistrer dans une opération")'); await p.click('#sOk');
+  await p.goto(U + `#op/${ids.op}/presentation`); await p.waitForSelector('#cmIA');
+  assert.ok(!(await p.isVisible('text=Export bloqué : le bilan repose')), 'plus d\'alerte démo'); step('ratios de la société : plus de blocage démonstration');
   const prixMax = await p.evaluate(id => window.TerralisDB.load().operations[id].simulations[0].resultat.L, ids.op);
   await shot('comite-1-relecture');
 
@@ -66,9 +74,9 @@ const step = t => console.log('✓ ' + t);
   const out = JSON.parse(execFileSync('python3', [path.join(__dirname, '../pptx_check.py'), f], { encoding: 'utf8' }));
   assert.equal(out.slides, 13); const L = T.dossier ? require('assert') && TerralisCalc.eur(prixMax) : '';
   assert.ok(out.texts[7].includes(prixMax > 0 ? L : 'non viable'), 'bilan du .pptx = simulation enregistrée');
-  assert.ok(out.texts.every(t => t.includes('VALEURS DE DÉMONSTRATION')), 'bandeau rouge');
+  assert.ok(out.texts.every(t => !t.includes('VALEURS DE DÉMONSTRATION')), 'pas de bandeau démo');
   assert.ok(out.texts[12].includes('rédigé(s) par Claude'), 'origine des textes en annexe');
-  step('PowerPoint exporté : 13 pages, prix maximum identique, bandeau rouge, origine des textes');
+  step('PowerPoint exporté : 13 pages, prix maximum identique, sans bandeau démo, origine des textes');
   await p.waitForTimeout(200);
   const vers = await p.evaluate(id => window.TerralisDB.load().operations[id].comites.length, ids.op); assert.equal(vers, 1); step('version enregistrée dans l\'opération');
   await shot('comite-3-version');

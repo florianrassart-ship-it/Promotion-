@@ -133,14 +133,17 @@
 
   /* ---------- opérations ---------- */
   function newPhases() { return PHASES.map(p => ({ k: p.k, statut: 'a_venir', check: p.check.map(t => ({ t, fait: false })), jalon: false, responsable: '', echeance: '' })); }
-  function createOperation({ nom, opportunites = [] }) {
+  // Étapes du projet (cahier des charges § 15)
+  const ETAPES = [['etude', 'Étude'], ['offre', 'Offre remise'], ['compromis', 'Compromis'], ['permis_demande', 'Permis demandé'], ['permis_obtenu', 'Permis obtenu'], ['acte', 'Acte'], ['predev', 'Pré-développement'], ['cloture', 'Clôturé'], ['abandonne', 'Abandonné']];
+  function createOperation({ nom, opportunites = [], responsable = '', equipe = '', etape = 'etude', dateComite = '', programme = '', note = '' }) {
     const d = load();
-    const op = { id: uid('op'), nom: nom || 'Nouvelle opération', opportunites: [], statut: 'en_cours', responsable: '', description: '',
+    const op = { id: uid('op'), nom: nom || 'Nouvelle opération', opportunites: [], statut: 'en_cours', responsable, equipe, etape: ETAPES.some(e => e[0] === etape) ? etape : 'etude', dateComite, description: programme,
       phases: newPhases(), taches: [], negociation: { contact: '', coordonnees: '', prixDemande: null, prixCible: null, prixMax: null, conditions: '', evenements: [] },
       acquisition: ACQ_ITEMS.map(t => ({ t, statut: 'a_faire', note: '', date: '' })), simulations: [], documents: [], notes: [], historique: [], cree: now(), maj: now() };
     op.phases[0].statut = 'en_cours';
     d.operations[op.id] = op;
     op.historique.push({ date: op.cree, action: 'Création', detail: '' });
+    if (note) op.notes.unshift({ date: op.cree, texte: note });
     opportunites.forEach(id => linkOpp(op, id));
     persist('Opération créée', op.nom, { operation: op.id });
     return op;
@@ -266,7 +269,7 @@
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, PHASES, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,

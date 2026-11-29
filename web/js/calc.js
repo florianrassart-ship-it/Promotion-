@@ -42,11 +42,16 @@ function scenarios(p,h=H0){
   const roadA=road?Ah*h.voirie:0, lotA=n?(Ah-roadA)/n:0;
   out.C={nom:'Division en lots à bâtir',n,unit:'lots',sbp:0,shab:0,lotM2:Math.round(lotA),road,roadA,caTTC:n*lotA*h.prixLot,ca:n*lotA*h.prixLot,constr:n*h.viabLot+roadA*h.coutVoirie,demo:demoSBP*h.coutDemo,
    notes:[`${n} lots d'environ ${m2(Math.round(lotA))}`,road?`Voirie interne d'environ ${m2(roadA)}`:'Lots desservis par la voirie existante (hypothèse : 30 m de profondeur)'],fisc:'Terrains vendus sans TVA, droits d\'enregistrement à charge des acquéreurs'};}
+ // Motifs « sans objet » chiffrés (n'altèrent pas les calculs)
+ const ahTxt=`${m2(Math.round(Ah))} en zone d'habitat`;
+ if(!out.A.n)out.A.na=Ah<h.maisonLotMin?`Sans objet : ${ahTxt}, minimum ${m2(h.maisonLotMin)} par maison selon vos ratios`:`Sans objet : aucune façade à rue détectée et ${ahTxt}, sous le seuil de 2 500 m² retenu pour une voirie interne`;
+ if(!out.B.n)out.B.na=`Sans objet : ${ahTxt}, surface habitable possible de ${m2(Math.round(out.B.shab))}, inférieure à un appartement de ${m2(h.surfAppart)} selon vos ratios`;
+ if(!out.C.n)out.C.na=Ah<h.lotMin?`Sans objet : ${ahTxt}, minimum ${m2(h.lotMin)} par lot selon vos ratios`:`Sans objet : aucune façade à rue détectée et ${ahTxt}, sous le seuil de 2 500 m² retenu pour une voirie interne`;
  // D transformation
  {if(p.built>20){const sbp=demoSBP, shab=sbp*.8, n=Math.max(1,Math.floor(shab/h.surfLogReno));
    out.D={nom:'Transformation du bâti existant',n,unit:'logements',sbp,shab,caTTC:shab*h.prixReno,ca:shab*h.prixReno,constr:sbp*h.coutReno,demo:0,
     notes:[`Bâti existant estimé à ${m2(p.built)} au sol sur ${h.nivExist} niveaux (hypothèse)`],fisc:'Régime à vérifier : droits d\'enregistrement, ou TVA si la rénovation est assimilée à du neuf'};}
-  else out.D={nom:'Transformation du bâti existant',n:0,na:'Sans objet : parcelle pas ou très peu bâtie'};}
+  else out.D={nom:'Transformation du bâti existant',n:0,na:p.built>0?`Sans objet : bâti cadastral de ${m2(Math.round(p.built))} seulement (part bâtie ${pct(p.built/p.A)}), sous le seuil de 20 m²`:'Sans objet : aucun bâtiment (part bâtie 0 %)'};}
  return out;
 }
 function bilan(sc,method,h=H0,dC=0,dP=0,margeOverride=null){

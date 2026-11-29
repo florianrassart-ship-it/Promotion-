@@ -109,7 +109,12 @@
         <label class="lay"><input type="checkbox" data-layer="centr"><span class="sw" style="border:1.5px dotted var(--sage-700);background:none"></span>Centralité SDT</label>
         <hr class="sep">
         <label class="lay"><input type="checkbox" data-layer="score" checked><span class="sw" style="background:linear-gradient(90deg,#EAF2FA,#7FA9D1)"></span>Colorer selon le score</label>
-        <p class="xs faint" style="margin:8px 0 0">Photo aérienne et fond de plan : prévus avec le relais SPW en ligne.</p>
+        <hr class="sep">
+        <p class="eyebrow" style="margin:0 0 6px">Fond de carte</p>
+        <label class="lay"><input type="radio" name="fond" value="ortho"> Photo aérienne (SPW)</label>
+        <label class="lay"><input type="radio" name="fond" value="plan"> Plan (SPW)</label>
+        <label class="lay"><input type="radio" name="fond" value="aucun"> Aucun</label>
+        <p class="xs faint" id="fondSrc" style="margin:8px 0 0"></p>
       </div>
 
       <div class="float mapctl"><button id="zin" aria-label="Zoomer"><svg class="i"><use href="#i-plus"/></svg></button><button id="zout" aria-label="Dézoomer"><svg class="i"><use href="#i-minus"/></svg></button><button id="zfit" aria-label="Recentrer"><svg class="i"><use href="#i-fit"/></svg></button></div>
@@ -213,7 +218,7 @@ function tenPoints(p){
  const ok='<span class="badge st-ok">Donnée régionale</span>',chk='<span class="badge st-check">À confirmer</span>',calc='<span class="badge st-calc">Estimation</span>';
  return [
   ['Affectation',ok,Object.entries(p.z).map(([k,v])=>`${ZN[k.split('|')[0]]||esc(k)} (${pct(v)})`).join(', ')],
-  ['Constructibilité',p.hab>=.9?ok:chk,p.hab>=.9?'Compatible avec la résidence au plan de secteur':'Partiellement : voir les zones ZACC ou parc'],
+  ['Constructibilité',p.hab>=.9?ok:chk,(()=>{const zl=Object.entries(p.z).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${ZN_S[k.split('|')[0]]||esc(k)} ${pct(v)}`).join(', ');return p.hab>=.9?`Compatible avec la résidence au plan de secteur (${zl})`:p.hab>0?`Partiellement : ${zl}. Seule la part en habitat (${m2(Math.round(p.A*p.hab))}) est retenue dans les calculs`:`Pas de zone d'habitat au plan de secteur : ${zl}`;})()],
   ['Possibilités envisageables',calc,'Voir le simulateur (maisons, appartements, lots, transformation)'],
   ['Limites de densité',chk,'Non documentées dans les données régionales'],
   ['Règles d\'implantation',chk,p.lot.length||p.sol.length?'Prescriptions du permis d\'urbanisation ou du SOL à lire':'Non documentées'],
@@ -221,6 +226,7 @@ function tenPoints(p){
   ['Hauteurs et gabarits',chk,'Non documentés ; hauteurs voisines à venir (LiDAR)'],
   ['Stationnement',chk,'Règle communale à obtenir'],
   ['Division parcellaire',calc,p.front?`Façade estimée ${p.front} m, ${Math.max(0,Math.floor(p.front/HYP.maisonFacade))} façade(s) de ${HYP.maisonFacade} m possibles`:'Sans façade détectée : voirie interne nécessaire'],
+  ['État des sols',p.bdes===1||p.bdes===3?chk:ok,p.bdes===1?'Inscrite à la BDES : démarches de gestion des sols réalisées ou à prévoir (décret Sols, art. 12 §2 et 3)':p.bdes===3?'Inscrite à la BDES à titre indicatif, sans obligation (décret Sols, art. 12 §4)':`Aucune inscription à la BDES à la date d'extraction (${fmtDate(D.m.ex)}). Ne remplace pas un extrait conforme BDES`],
   ['Contraintes',p.aleaE||p.aleaM||p.bdes===1?chk:ok,[p.aleaE?'aléa élevé':'',p.aleaM?'aléa moyen':'',p.bdes===1?'BDES':'',p.zacc?'ZACC':''].filter(Boolean).join(', ')||'Aucune contrainte détectée dans les couches interrogées']
  ];
 }
@@ -248,10 +254,21 @@ let VB=null,layers={pds:true,alea:true,bld:true,lot:false,sol:false,centr:false,
 const F={zone:'H01',min:1000,built:15,alea:true,bdes:false};
 function passes(p){if(F.zone==='H01'&&p.hab<.5)return false;if(F.zone==='D01'&&p.zacc<=0)return false;if(p.A<F.min)return false;if(p.bratio*100>F.built)return false;if(F.alea&&p.aleaE>0.05)return false;if(F.bdes&&p.bdes===1)return false;return true;}
 function scoreColor(s){return `rgba(127,169,209,${(.05+.28*s/100).toFixed(2)})`;}
+/* Fond de carte : services cartographiques publics du SPW (Lambert belge 72, EPSG:31370), chargés en direct */
+const FONDS={ortho:{svc:'IMAGERIE/ORTHO_LAST',fmt:'jpg',src:'Orthophotos les plus récentes, © SPW (service ORTHO_LAST, Géoportail de la Wallonie)'},
+ plan:{svc:'DONNEES_BASE/FDC_SPW',fmt:'png',src:'Fond de plan, © AGDP, IGN, SPW (service FDC_SPW, Géoportail de la Wallonie)'}};
+let fond=store.get('terralis-fond','ortho'),fondKo=false;
+function fondImg(kind,a,c,b,d,px){const f=FONDS[kind];if(!f)return'';const W=b-a,H=d-c,k=px/Math.max(W,H);
+ const url=`https://geoservices.wallonie.be/arcgis/rest/services/${f.svc}/MapServer/export?bbox=${D.m.x0+a},${D.m.y0+c},${D.m.x0+b},${D.m.y0+d}&bboxSR=31370&imageSR=31370&size=${Math.round(W*k)},${Math.round(H*k)}&format=${f.fmt}&transparent=false&f=image`;
+ return `<image class="fond" href="${url}" x="${a}" y="${D.m.h-d}" width="${W}" height="${H}" preserveAspectRatio="none" pointer-events="none"/>`;}
+function fondLayer(){const w=D.m.w,h=D.m.h;return fond==='aucun'?'':fondImg(fond,-w,-h,2*w,2*h,2048)+fondImg(fond,-100,-100,w+100,h+100,2048);}
+function fondNote(){const el=$('#fondSrc');if(!el)return;el.textContent=fond==='aucun'?'Aucun fond affiché.':fondKo?'Fond SPW indisponible pour le moment (pas de connexion au Géoportail). Les couches cadastrales restent affichées.':FONDS[fond].src+', consulté en direct.';}
+function watchFond(svg){svg.querySelectorAll('image.fond').forEach(im=>{im.addEventListener('error',()=>{fondKo=true;fondNote();},{once:true});im.addEventListener('load',()=>{if(fondKo){fondKo=false;fondNote();}},{once:true});});}
 function drawMap(svg){
- const h=D.m.h,w=D.m.w;let o='';
+ const h=D.m.h,w=D.m.w;let o=fondLayer();
+ const pdsOp=fond==='aucun'?.38:.30;
  const zc={H01:'var(--z-hab)',D01:'var(--z-zacc)',R05:'var(--z-parc)'};
- if(layers.pds)o+=D.ov.pds.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="${zc[f.a.AFFECT]||'none'}" fill-opacity=".38" stroke="none"/>`).join('');
+ if(layers.pds)o+=D.ov.pds.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="${zc[f.a.AFFECT]||'none'}" fill-opacity="${pdsOp}" stroke="none"/>`).join('');
  if(layers.alea)o+=D.ov.alea.map(f=>`<path d="${pathOf(f.r.map(e=>dec(e,1)))}" fill="${/élevé/.test(f.a[1])?'var(--al-e)':'var(--al-m)'}" fill-opacity=".5" stroke="none"/>`).join('');
  if(layers.bld)o+=`<g fill="var(--bld)">`+D.B.map(r=>`<path d="${pathOf(r.map(e=>dec(e,1)))}"/>`).join('')+'</g>';
  o+=P.map(p=>{const ok=passes(p);const fill=layers.score&&ok?scoreColor(p.score):'transparent';return `<path data-i="${p.i}" d="${pathOf(p.rings)}" fill="${fill}" stroke="${ok?'#7D8A98':'var(--parcel)'}" stroke-width="${ok?.8:.5}" stroke-opacity="${ok?.9:.5}" vector-effect="non-scaling-stroke" style="cursor:pointer"/>`;}).join('');
@@ -261,7 +278,8 @@ function drawMap(svg){
  o+=[...multi].map(i=>`<path d="${pathOf(P[i].rings)}" fill="rgba(127,169,209,.30)" stroke="var(--blue-600)" stroke-width="1.8" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" pointer-events="none"/>`).join('');
  const savedK=new Set(Object.values(DB.load().opportunites).flatMap(o=>o.parcelles));if(layers.saved)o+=P.filter(p=>savedK.has(p.k)).map(p=>`<path d="${pathOf(p.rings)}" fill="none" stroke="var(--sage-700)" stroke-width="1.6" vector-effect="non-scaling-stroke" pointer-events="none"/>`).join('');
  if(sel!=null&&!multi.size)o+=`<path d="${pathOf(P[sel].rings)}" fill="rgba(61,107,152,.10)" stroke="var(--blue-600)" stroke-width="2.4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
- svg.innerHTML=o;
+ if(svg.querySelector('image.fond')&&svg.dataset.fond===fond){const keep=[...svg.querySelectorAll('image.fond')];svg.innerHTML=o.replace(/<image class="fond"[^>]*\/>/g,'');keep.reverse().forEach(im=>svg.prepend(im));}
+ else{svg.innerHTML=o;svg.dataset.fond=fond;watchFond(svg);}
  svg.setAttribute('viewBox',(VB||[0,0,w,h]).join(' '));svg.setAttribute('preserveAspectRatio','xMidYMid meet');
 }
 function legend(){
@@ -301,6 +319,7 @@ function initMap(){
  $('#tMulti').onclick=e=>{multiMode=!multiMode;e.currentTarget.classList.toggle('on',multiMode);e.currentTarget.setAttribute('aria-pressed',multiMode);if(!multiMode&&multi.size<2){multi.clear();refreshMap();quick();}toast(multiMode?'Sélection multiple : cliquez sur plusieurs parcelles':'Sélection simple');};
  $('#zin').onclick=()=>zoom(1/1.4);$('#zout').onclick=()=>zoom(1.4);$('#zfit').onclick=()=>{VB=null;refreshMap();};
  document.querySelectorAll('[data-layer]').forEach(c=>c.onchange=()=>{layers[c.dataset.layer]=c.checked;refreshMap();});
+ document.querySelectorAll('input[name=fond]').forEach(r=>{r.checked=r.value===fond;r.onchange=()=>{fond=r.value;fondKo=false;store.set('terralis-fond',fond);refreshMap();fondNote();};});fondNote();
  const upd=()=>{F.zone=$('#fZone').value;F.min=+$('#fMin').value;F.built=+$('#fBuilt').value;F.alea=$('#fAlea').checked;F.bdes=$('#fBdes').checked;$('#fMinV').textContent=m2(F.min);$('#fBuiltV').textContent=F.built+' %';rangeFill($('#fMin'));rangeFill($('#fBuilt'));refreshMap();};
  ['#fZone','#fMin','#fBuilt','#fAlea','#fBdes'].forEach(s=>$(s).oninput=upd);upd();
  $('#tFilters').onclick=e=>togglePop('popFilters',e.currentTarget);$('#tLayers').onclick=e=>togglePop('popLayers',e.currentTarget);
@@ -335,7 +354,7 @@ function viewDash(){
  $('#dashV').innerHTML=head('Tableau de bord',`Zone test Jambes-Erpent (Namur) · ${P.length} parcelles réelles · SPW, extraction du ${fmtDate(D.m.ex)}`,`<a class="btn ghost" href="#analyse">${ic('scan')}Analyser une parcelle</a><a class="btn" href="#carte">${ic('map')}Ouvrir la carte</a>`)+
  `<div class="kpis">${[['area','Zone d\'habitat',fmt(hab.reduce((t,p)=>t+p.A*p.hab,0)/10000,1)+' ha',`${hab.length} parcelles`],['home','Terrains nus ≥ 1 000 m²',free.length,'moins de 10 % bâtis'],['doc','En permis d\'urbanisation',P.filter(p=>p.lot.length).length,'prescriptions à lire'],['drop','Aléa moyen ou élevé',P.filter(p=>p.aleaE+p.aleaM>0).length,'parcelles touchées'],['book','Opportunités',Object.keys(DB.load().opportunites).length,`${Object.keys(DB.load().operations).length} opération(s)`]].map(([i,l,v,d])=>`<div class="kpi"><div class="l">${ic(i)}${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')}</div>
  <div class="split" style="margin-top:16px">
-  <div class="card flush"><div class="card-h"><div><h3>Meilleures opportunités</h3><p class="small faint" style="margin:2px 0 0">Classées par score de prospection, détail dans chaque fiche</p></div><a class="small" href="#carte">Tout voir</a></div>
+  <div class="card flush"><div class="card-h"><div><h3>Parcelles à fort potentiel</h3><p class="small faint" style="margin:2px 0 0">Classées par score de prospection, détail dans chaque fiche</p></div><a class="small" href="#carte">Tout voir</a></div>
    <div class="scroll" style="margin-top:8px"><table class="stack" id="topTable"><thead><tr><th>Parcelle</th><th class="n">Surface</th><th class="n">Bâti</th><th>Zone</th><th>Score</th></tr></thead><tbody>${top.map(p=>`<tr class="click" data-i="${p.i}"><td><b style="font-weight:500;color:var(--navy)">${esc(ref(p.k))}</b><div class="xs faint">${esc(p.adr[0]||'Sans adresse')}</div></td><td class="n">${m2(p.A)}</td><td class="n">${pct(p.bratio)}</td><td>${esc(ZN_S[p.main])}</td><td>${scoreBar(p.score)}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="stack-v">
    <div class="card"><div class="card-h"><h3>Couverture Wallonie</h3><span class="badge st-ok">À jour</span></div>
@@ -378,16 +397,14 @@ function viewFiche(){
    <tr><th>Bâtiments cadastraux</th><td class="n">${p.nbld} · ${m2(p.built)} (${pct(p.bratio)})</td></tr><tr><th>Façade sur domaine non cadastré</th><td class="n">${p.front?p.front+' m (estimation)':'non détectée'}</td></tr>
    <tr><th>Parcelles mitoyennes</th><td>${nbs.length?nbs.map(n=>`<a href="#analyse" onclick="pick(${n.i});viewAnaNow()">${esc(ref(n.k))}</a>`).join(', '):'—'}</td></tr></table>
    <p class="xs faint" style="margin:10px 0 0">Superficie calculée sur le plan parcellaire, pas la contenance de la matrice cadastrale. <a href="https://bdes.spw.wallonie.be/carte#IDPARCELLE=${esc(p.k)}" rel="noopener" target="_blank">Voir la parcelle sur la carte du SPW</a>.</p></div>
-  <div class="card"><h3>Les 10 points de l'analyse</h3><div class="scroll"><table class="stack"><thead><tr><th>Point</th><th>Statut</th><th>Constat</th></tr></thead><tbody>${tenPoints(p).map(r=>`<tr><td style="font-weight:500">${r[0]}</td><td>${r[1]}</td><td class="muted">${r[2]}</td></tr>`).join('')}</tbody></table></div></div>
- </div>
- <div class="grid2" style="margin-top:16px">
   <div class="card"><div class="card-h"><h3>Score de prospection</h3>${scoreBar(p.score)}</div><table>${p.parts.map(([l,v])=>`<tr><td>${esc(l)}</td><td class="n ${v<0?'neg':'pos'}">${v>0?'+':''}${v}</td></tr>`).join('')}</table></div>
-  <div class="card"><h3>Questions pour le service urbanisme</h3><ol style="margin:0;padding-left:20px">${questions(p).map(q=>`<li style="margin-bottom:8px">${esc(q)}</li>`).join('')}</ol></div>
  </div>
+ <div class="card" style="margin-top:16px"><h3>Les 10 points de l'analyse</h3><div><table class="stack tenp"><thead><tr><th>Point</th><th>Statut</th><th>Constat</th></tr></thead><tbody>${tenPoints(p).map(r=>`<tr><td style="font-weight:500">${r[0]}</td><td>${r[1]}</td><td class="muted">${r[2]}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="card" style="margin-top:16px"><h3>Questions pour le service urbanisme</h3><ol style="margin:0;padding-left:20px">${questions(p).map(q=>`<li style="margin-bottom:8px">${esc(q)}</li>`).join('')}</ol></div>
  <div class="card" style="margin-top:16px"><h3>Sources consultées</h3><p class="small muted" style="margin:0">Plan parcellaire et bâtiments (CADMAP_2025), plan de secteur (PDS), aléa d'inondation (ALEA_INOND), SOL et anciens PCA, guides communaux, permis d'urbanisation, centralités (SOL, GCU, LOT, CENTRALITES), état des sols (BDES), adresses (ICAR). Service public de Wallonie, extraction du ${esc(fmtDate(D.m.ex))}. Données indicatives ; seul un certificat d'urbanisme engage la commune.</p></div>`;
  const fm=$('#ficheMap');const sh=[p,...nbs];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of sh)for(const[x,y]of q.rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,D.m.h-y);y1=Math.max(y1,D.m.h-y);}
  const pad=10;fm.setAttribute('viewBox',`${x0-pad} ${y0-pad} ${x1-x0+2*pad} ${y1-y0+2*pad}`);
- fm.innerHTML=`<g fill="var(--bld)">${D.B.map(r=>`<path d="${pathOf(r.map(e=>dec(e,1)))}"/>`).join('')}</g>`+nbs.map(n=>`<path d="${pathOf(n.rings)}" fill="none" stroke="var(--parcel)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')+`<path d="${pathOf(p.rings)}" fill="rgba(61,107,152,.12)" stroke="var(--blue-600)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`;
+ fm.innerHTML=(fond==='aucun'?'':fondImg(fond,x0-pad,D.m.h-(y1+pad),x1+pad,D.m.h-(y0-pad),900))+`<g fill="var(--bld)">${D.B.map(r=>`<path d="${pathOf(r.map(e=>dec(e,1)))}"/>`).join('')}</g>`+nbs.map(n=>`<path d="${pathOf(n.rings)}" fill="none" stroke="var(--parcel)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')+`<path d="${pathOf(p.rings)}" fill="rgba(61,107,152,.12)" stroke="var(--blue-600)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`;
 }
 window.viewAnaNow=()=>{anaMode='zone';viewAna();};
 const LCAT={autorise:['Autorisé','st-ok'],possible:['Possible sous réserve','st-ok'],derogation:['Dérogation probable','st-bad'],confirmer:['À confirmer','st-check']};
@@ -480,7 +497,7 @@ function viewBilan(){
   <div class="stack-v"><div class="card"><h3>Simulation en direct</h3>
     <div class="field"><label for="dC">Coûts de construction <b id="dCv"></b></label><input type="range" id="dC" min="-20" max="30" step="1" value="${dC*100}"></div>
     <div class="field"><label for="dP">Prix de vente <b id="dPv"></b></label><input type="range" id="dP" min="-20" max="20" step="1" value="${dP*100}"></div></div>
-   <div class="card"><h3>Sensibilité du prix maximum</h3><div class="scroll"><table class="sens" id="sens"></table></div><p class="xs faint" style="margin:8px 0 0">En milliers d'euros. Lignes : coûts. Colonnes : prix de vente. Case encadrée : hypothèses actuelles.</p></div></div>
+   <div class="card"><h3>Sensibilité du prix maximum</h3><table class="sens" id="sens"></table><p class="xs faint" style="margin:8px 0 0">Prix maximum du terrain en milliers d'euros. Lignes : variation des coûts. Colonnes : variation des prix de vente. Valeur en rouge : opération non viable (terrain négatif). Case encadrée : hypothèses actuelles.</p></div></div>
  </div>
  <div class="card flush" style="margin-top:16px"><div class="card-h"><h3>Comparaison des scénarios</h3><span class="small faint">${esc(METHODS[curM])}</span></div><div class="scroll" style="margin-top:8px"><table class="stack" id="cmp"></table></div></div>`;
  const COL=['#25364A','#7FA9D1','#B9CFE6','#8EAF9B','#E3D9C6'];
@@ -505,10 +522,10 @@ function viewBilan(){
    <tr><th>Frais financiers sur travaux</th><td class="n">${eur(b.fin)}</td></tr><tr><th>Prix du terrain (vendeur)</th><td class="n">${eur(land)}</td></tr><tr><th>Droits d'enregistrement et frais d'acte</th><td class="n">${eur(b.acq)}</td></tr><tr><th>Portage financier du terrain</th><td class="n">${eur(b.finL)}</td></tr>
    <tr class="total"><th>Coût de revient total</th><td class="n">${eur(b.PR)}</td></tr><tr class="total"><th>Marge</th><td class="n">${eur(b.marge)} · ${pct(b.marge/b.ca)} du CA</td></tr>`;
   $('#bFisc').textContent=sc.fisc+'.';$('#bForm').textContent=formulaTxt(curM);
-  const cs=[-.05,0,.05,.10],ps=[-.10,-.05,0,.05];const vals=cs.map(c=>ps.map(x=>bilan(sc,curM,HYP,dC+c,dP+x).L));const mx=Math.max(...vals.flat().map(Math.abs),1);
-  $('#sens').innerHTML=`<tr><th></th>${ps.map(x=>`<th>Prix ${x>0?'+':''}${Math.round(x*100)} %</th>`).join('')}</tr>`+cs.map((c,ci)=>`<tr><th>Coûts ${c>0?'+':''}${Math.round(c*100)} %</th>${ps.map((x,xi)=>{const L=vals[ci][xi];const a=(Math.abs(L)/mx*.55).toFixed(2);const bg=L>0?`rgba(127,169,209,${a})`:`rgba(216,140,140,${a})`;return `<td class="${c===0&&x===0?'base':''} ${L<0?'neg':''}" style="background:${bg}">${L>0?keur(L):'non viable'}</td>`;}).join('')}</tr>`).join('');
+  const cs=[-.05,0,.05,.10],ps=[-.10,-.05,0,.05,.10];const vals=cs.map(c=>ps.map(x=>bilan(sc,curM,HYP,dC+c,dP+x).L));const mx=Math.max(...vals.flat().map(Math.abs),1);
+  $('#sens').innerHTML=`<tr><th>k€</th>${ps.map(x=>`<th>Prix<br>${x>0?'+':x<0?'−':''}${Math.abs(Math.round(x*100))} %</th>`).join('')}</tr>`+cs.map((c,ci)=>`<tr><th>Coûts ${c>0?'+':c<0?'−':''}${Math.abs(Math.round(c*100))} %</th>${ps.map((x,xi)=>{const L=vals[ci][xi];const a=(Math.abs(L)/mx*.55).toFixed(2);const bg=L>0?`rgba(127,169,209,${a})`:`rgba(216,140,140,${a})`;return `<td class="${c===0&&x===0?'base':''} ${L<0?'neg':''}" style="background:${bg}">${(L<0?'−':'')+fmt(Math.abs(L)/1000)}</td>`;}).join('')}</tr>`).join('');
   const rows=Object.entries(S).map(([k,v])=>({k,v,r:bilan(v,curM,HYP,dC,dP)}));const best=rows.filter(x=>x.r&&x.r.L>0).sort((a,b)=>b.r.L-a.r.L)[0];
-  $('#cmp').innerHTML=`<thead><tr><th>Scénario</th><th class="n">Unités</th><th class="n">CA HTVA</th><th class="n">Coût hors terrain</th><th class="n">Prix max terrain</th><th class="n">€/m² parcelle</th></tr></thead><tbody>`+rows.map(({k,v,r})=>`<tr class="click" data-sc="${k}"><td><b style="font-weight:500;color:var(--navy)">${k} · ${esc(v.nom)}</b>${best&&best.k===k?' <span class="badge st-ok">meilleur prix</span>':''}</td><td class="n">${v.n?v.n+' '+v.unit:'—'}</td><td class="n">${r?eur(r.ca):'—'}</td><td class="n">${r?eur(r.C):'—'}</td><td class="n ${r&&r.L<0?'neg':''}" style="font-weight:600">${r?(r.L>0?eur(r.L):'non viable'):'sans objet'}</td><td class="n">${r&&r.L>0?eur(r.L/p.A):'—'}</td></tr>`).join('')+'</tbody>';
+  $('#cmp').innerHTML=`<thead><tr><th>Scénario</th><th class="n">Unités</th><th class="n">CA HTVA</th><th class="n">Coût hors terrain</th><th class="n">Prix max terrain</th><th class="n">€/m² parcelle</th></tr></thead><tbody>`+rows.map(({k,v,r})=>`<tr class="click" data-sc="${k}"><td><b style="font-weight:500;color:var(--navy)">${k} · ${esc(v.nom)}</b>${best&&best.k===k?' <span class="badge st-ok">meilleur prix</span>':''}${v.na?`<div class="xs faint">${esc(v.na)}</div>`:''}</td><td class="n">${v.n?v.n+' '+v.unit:'—'}</td><td class="n">${r?eur(r.ca):'—'}</td><td class="n">${r?eur(r.C):'—'}</td><td class="n ${r&&r.L<0?'neg':''}" style="font-weight:600">${r?(r.L>0?eur(r.L):'non viable'):'sans objet'}</td><td class="n">${r&&r.L>0?eur(r.L/p.A):'—'}</td></tr>`).join('')+'</tbody>';
  };
  el.onclick=e=>{const b=e.target.closest('[data-sc]');if(b&&!b.disabled){curSc=b.dataset.sc;draw();}};
  $('#mSel').onchange=e=>{curM=e.target.value;viewBilan();};
@@ -639,23 +656,47 @@ function viewOps(){
   <p class="small muted" style="margin:12px 0 4px">Phase : <b style="color:var(--navy);font-weight:500">${cur?esc(DB.phaseTitle(cur.k)):'Terminée'}</b></p>
   <p class="xs faint" style="margin:0">${ks.length} parcelle(s) · ${m2(surf)} · ${op.taches.filter(t=>!t.fait).length} tâche(s) ouverte(s) · modifiée le ${dt(op.maj)}</p></a>`;}).join('')}</div>`:
  `<div class="card empty">${ic('brief')}<h3>Aucune opération</h3><p>Créez une opération depuis une opportunité, ou directement depuis la carte.</p><a class="btn" href="#opportunites">Voir les opportunités</a></div>`);
- $('#opNew').onclick=()=>{const d=dialog('Nouvelle opération',`<label for="nOp">Nom</label><input id="nOp" placeholder="Ex. Jambes, rue des Myosotis">`,`<button value="ok" id="nOk">Créer</button>`);d.querySelector('#nOk').onclick=()=>{const op=DB.createOperation({nom:d.querySelector('#nOp').value.trim()||'Nouvelle opération'});location.hash='op/'+op.id;};};
+ $('#opNew').onclick=()=>opNewForm();
 }
-const OPTABS=[['apercu','Vue d\'ensemble'],['foncier','Foncier'],['urbanisme','Urbanisme'],['territoire','Démographie et territoire'],['marche','Marché'],['concurrence','Concurrence'],['faisabilite','Faisabilité et bilan'],['negociation','Négociation'],['acquisition','Acquisition'],['documents','Documents et tâches'],['presentation','Préparer le comité'],['historique','Historique']];
+function opNewForm(){const os=Object.values(DB.load().opportunites).sort((a,b)=>b.maj.localeCompare(a.maj));const ps=selection();
+ const d=dialog('Nouveau projet',`<p class="xs faint" style="margin:0 0 10px">Seul le nom est obligatoire.</p>
+  <div class="field"><label for="nOp">Nom du projet *</label><input id="nOp" required placeholder="Ex. Jambes, rue des Myosotis"></div>
+  <div class="field"><label for="nSrc">Point de départ</label><select id="nSrc"><option value="vide">Projet vide</option>${os.length?'<option value="opp">Une opportunité existante</option>':''}${ps.length?`<option value="parc">Les parcelles sélectionnées sur la carte (${ps.length})</option>`:''}</select></div>
+  <div class="field" id="nOppF" hidden><label for="nOpp">Opportunité</label><select id="nOpp">${os.map(o=>`<option value="${o.id}">${esc(o.nom)} · ${o.parcelles.length} parcelle(s)</option>`).join('')}</select></div>
+  <div class="grid2" style="gap:10px"><div class="field"><label for="nResp">Responsable</label><input id="nResp" value="${esc((DB.profil&&DB.profil().responsable)||'')}"></div><div class="field"><label for="nEq">Équipe</label><input id="nEq" placeholder="Noms séparés par des virgules"></div>
+  <div class="field"><label for="nEt">Étape</label><select id="nEt">${DB.ETAPES.filter(e=>e[0]!=='abandonne').map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div><div class="field"><label for="nCom">Date cible du comité</label><input id="nCom" type="date"></div></div>
+  <div class="field"><label for="nProg">Programme envisagé</label><input id="nProg" placeholder="Ex. 6 maisons mitoyennes"></div>
+  <div class="field"><label for="nNote">Note</label><textarea id="nNote" rows="2"></textarea></div>`,`<button value="ok" id="nOk">Créer le projet</button>`);
+ const q=x=>d.querySelector(x);q('#nSrc').onchange=e=>{q('#nOppF').hidden=e.target.value!=='opp';};
+ q('#nOk').onclick=e=>{const nom=q('#nOp').value.trim();if(!nom){e.preventDefault();q('#nOp').focus();q('#nOp').setCustomValidity('Le nom est obligatoire');q('#nOp').reportValidity();return;}
+  const src=q('#nSrc').value;let opps=[];if(src==='opp')opps=[q('#nOpp').value];if(src==='parc'){const o=saveSelectionAsOpp(ps);if(o)opps=[o.id];}
+  const op=DB.createOperation({nom,opportunites:opps,responsable:q('#nResp').value.trim(),equipe:q('#nEq').value.trim(),etape:q('#nEt').value,dateComite:q('#nCom').value,programme:q('#nProg').value.trim(),note:q('#nNote').value.trim()});location.hash='op/'+op.id;};
+ q('#nOp').oninput=e=>e.target.setCustomValidity('');}
+const OPTABS=[['apercu','Vue d\'ensemble'],['site','Site et parcelles'],['urbanisme','Urbanisme et risques'],['marche','Marché et programme'],['bilan','Bilan'],['negociation','Foncier et négociation'],['planning','Planning et documents'],['presentation','Présentation'],['journal','Journal']];
+// Anciens onglets (liens et favoris existants) redirigés vers les 9 onglets du cahier des charges
+const OPTAB_ALIAS={foncier:'site',territoire:'marche',concurrence:'marche',faisabilite:'bilan',acquisition:'negociation',documents:'planning',historique:'journal'};
 const PH_ST=[['a_venir','À venir'],['en_cours','En cours'],['bloquee','Bloquée'],['terminee','Terminée']];
 function todo(what,why){return `<div class="card empty">${ic('doc')}<h3>${what}</h3><p>${why}</p><span class="badge st-todo">À développer</span></div>`;}
-function viewOp(id,tab='apercu'){
+function viewOp(id,tab='apercu'){tab=OPTAB_ALIAS[tab]||tab;
  const op=DB.load().operations[id];const el=$('#opsV');
  if(!op){el.innerHTML=head('Opération')+`<div class="card empty"><p>Cette opération n'existe plus.</p><a class="btn" href="#operations">Retour</a></div>`;return;}
  const pr=DB.progress(op);const ks=DB.operationParcelles(id);const surf=ks.reduce((t,k)=>t+((DB.parcelle(k)||{}).surface||0),0);
  el.innerHTML=`<p class="small"><a href="#operations">← Opérations</a></p><div class="page-h"><div style="flex:1"><input class="title-in" id="opNom" value="${esc(op.nom)}" aria-label="Nom de l'opération">
-  <p>${ks.length} parcelle(s) · ${m2(surf)} · avancement ${Math.round(pr.pct*100)} % (${pr.done}/${pr.tot} éléments accomplis)</p></div>${bar(pr.pct,180)}</div>
+  <p>${ks.length} parcelle(s) · ${m2(surf)} · avancement ${Math.round(pr.pct*100)} % (${pr.done}/${pr.tot} éléments accomplis)${op.dateComite?` · comité visé le ${dt(op.dateComite)}`:''}${op.etape==='abandonne'&&op.motifAbandon?` · abandonné : ${esc(op.motifAbandon)}`:''}</p></div>
+  <label class="small" style="display:flex;align-items:center;gap:8px">Étape <select id="opEt" style="width:auto">${DB.ETAPES.map(([k,l])=>`<option value="${k}" ${k===(op.etape||'etude')?'selected':''}>${l}</option>`).join('')}</select></label>${bar(pr.pct,180)}</div>
  <div class="optabs" id="opTabs">${OPTABS.map(([k,l])=>`<a href="#op/${id}/${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}</div><div id="opBody"></div>`;
  $('#opNom').onchange=e=>DB.updateOperation(id,{nom:e.target.value.trim()||op.nom},'nom');
- ({apercu:opApercu,foncier:opFoncier,urbanisme:opUrba,faisabilite:opFaisa,negociation:opNego,acquisition:opAcq,documents:opDocs,historique:opHist,
-  territoire:()=>$('#opBody').innerHTML=todo('Démographie et territoire','Population, ménages, âges et revenus par commune et secteur statistique (Statbel, IWEPS). Sources identifiées, intégration en priorité 3. Aucune donnée n\'est affichée tant qu\'elle n\'est pas connectée.'),
-  marche:()=>$('#opBody').innerHTML=todo('Marché immobilier','Prix médians de transaction par commune (Statbel, SPF Finances), à distinguer des prix affichés et des estimations. Priorité 3.'),
-  concurrence:()=>$('#opBody').innerHTML=todo('Concurrence','Projets proches saisis avec source, date, programme et statut. Il n\'existe pas de base régionale centralisée des permis : la saisie sera manuelle ou issue des avis d\'enquête publics. Priorité 3.'),
+ $('#opEt').onchange=e=>{const v=e.target.value,lab=DB.ETAPES.find(x=>x[0]===v)[1];
+  if(v!=='abandonne'){DB.updateOperation(id,{etape:v,motifAbandon:''},'étape : '+lab);viewOp(id,tab);return;}
+  const d=dialog('Abandonner le projet',`<div class="field"><label for="abM">Motif de l'abandon (obligatoire)</label><textarea id="abM" rows="3" required></textarea></div>`,`<button value="ok" id="abOk">Confirmer l'abandon</button>`);
+  d.querySelector('#abOk').onclick=ev=>{const m=d.querySelector('#abM').value.trim();if(!m){ev.preventDefault();d.querySelector('#abM').reportValidity();return;}DB.updateOperation(id,{etape:'abandonne',motifAbandon:m},'étape : Abandonné ('+m+')');viewOp(id,tab);};
+  d.addEventListener('close',()=>{if(DB.load().operations[id].etape!=='abandonne')e.target.value=op.etape||'etude';},{once:true});};
+ ({apercu:opApercu,site:opFoncier,urbanisme:opUrba,bilan:opFaisa,planning:opDocs,journal:opHist,
+  negociation:o=>{$('#opBody').innerHTML='<div id="opNegoB"></div><div id="opAcqB" style="margin-top:16px"></div>';opNego(o,$('#opNegoB'));opAcq(o,$('#opAcqB'));},
+  marche:()=>$('#opBody').innerHTML=`<div class="grid3">${todo('Démographie et territoire','Population, ménages, âges et revenus par commune et secteur statistique (Statbel, IWEPS). Aucune donnée n\'est affichée tant qu\'elle n\'est pas connectée.')}
+   ${todo('Marché immobilier','Prix médians de transaction par commune (Statbel, SPF Finances), à distinguer des prix affichés et des estimations, avec « Utiliser comme hypothèse ».')}
+   ${todo('Concurrence','Projets proches saisis avec source, date, programme et statut. Il n\'existe pas de base régionale centralisée des permis : saisie manuelle ou avis d\'enquête publics.')}</div>
+   <p class="xs faint" style="margin-top:10px">Le programme retenu se choisit aujourd'hui dans l'onglet Bilan (scénarios A à D).</p>`,
   presentation:()=>viewComite($('#opBody'),{type:'operation',id})}[tab]||opApercu)(op);
 }
 function opApercu(op){const id=op.id;const b=$('#opBody');
@@ -666,7 +707,7 @@ function opApercu(op){const id=op.id;const b=$('#opBody');
    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><select data-ps="${P0.k}" aria-label="Statut de la phase">${PH_ST.map(([k,l])=>`<option value="${k}" ${k===ph.statut?'selected':''}>${l}</option>`).join('')}</select><input data-pr="${P0.k}" value="${esc(ph.responsable)}" placeholder="Responsable"><input type="date" data-pe="${P0.k}" value="${esc(ph.echeance)}" aria-label="Échéance"></div>
    ${op.taches.filter(t=>t.phase===P0.k).length?`<p class="xs faint" style="margin:10px 0 0">${op.taches.filter(t=>t.phase===P0.k&&!t.fait).length} tâche(s) ouverte(s) liée(s) à cette phase</p>`:''}</div></details>`;}).join('')}</div></div>
   <div class="stack-v"><div class="card"><h3>Synthèse</h3><table class="kv"><tr><th>Parcelles</th><td class="n">${DB.operationParcelles(id).length}</td></tr><tr><th>Opportunités</th><td class="n">${op.opportunites.length}</td></tr><tr><th>Simulations enregistrées</th><td class="n">${op.simulations.length}</td></tr><tr><th>Dernier prix max</th><td class="n">${op.simulations[0]?eur(op.simulations[0].resultat.L):'—'}</td></tr><tr><th>Tâches ouvertes</th><td class="n">${op.taches.filter(t=>!t.fait).length}</td></tr><tr><th>Prochaine échéance</th><td class="n">${(()=>{const e=[...op.taches.filter(t=>!t.fait&&t.echeance).map(t=>t.echeance),...op.phases.filter(p=>p.statut!=='terminee'&&p.echeance).map(p=>p.echeance)].sort()[0];return e?dt(e):'—';})()}</td></tr></table></div>
-   <div class="card"><h3>Responsable et description</h3><div class="field"><input id="opResp" value="${esc(op.responsable)}" placeholder="Responsable de l'opération"></div><div class="field"><textarea id="opDesc" rows="4" placeholder="Programme envisagé, contexte, enjeux…">${esc(op.description)}</textarea></div></div>
+   <div class="card"><h3>Responsable et description</h3><div class="field"><input id="opResp" value="${esc(op.responsable)}" placeholder="Responsable du projet"></div><div class="field"><input id="opEq" value="${esc(op.equipe||'')}" placeholder="Équipe"></div><div class="field"><label class="xs faint" for="opCom">Date cible du comité</label><input id="opCom" type="date" value="${esc(op.dateComite||'')}"></div><div class="field"><textarea id="opDesc" rows="4" placeholder="Programme envisagé, contexte, enjeux…">${esc(op.description)}</textarea></div></div>
    <div class="card"><h3>Notes</h3><div class="row" style="flex-wrap:nowrap"><input id="opNote" placeholder="Ajouter une note"><button class="sm" id="opNoteB">Ajouter</button></div>${op.notes.slice(0,6).map(n=>`<p class="small" style="margin:10px 0 0"><span class="xs faint">${dtt(n.date)}</span><br>${esc(n.texte)}</p>`).join('')}</div></div></div>`;
  b.querySelectorAll('[data-ck]').forEach(c=>c.onchange=()=>{const [k,j]=c.dataset.ck.split('|');DB.setCheck(id,k,+j,c.checked);viewOp(id,'apercu');});
  b.querySelectorAll('[data-jl]').forEach(c=>c.onchange=()=>{DB.setJalon(id,c.dataset.jl,c.checked);viewOp(id,'apercu');});
@@ -674,6 +715,7 @@ function opApercu(op){const id=op.id;const b=$('#opBody');
  b.querySelectorAll('[data-pr]').forEach(s=>s.onchange=()=>DB.setPhase(id,s.dataset.pr,{responsable:s.value}));
  b.querySelectorAll('[data-pe]').forEach(s=>s.onchange=()=>DB.setPhase(id,s.dataset.pe,{echeance:s.value}));
  $('#opResp').onchange=e=>DB.updateOperation(id,{responsable:e.target.value},'responsable');
+ $('#opEq').onchange=e=>DB.updateOperation(id,{equipe:e.target.value},'équipe');$('#opCom').onchange=e=>DB.updateOperation(id,{dateComite:e.target.value},'date cible du comité');
  $('#opDesc').onchange=e=>DB.updateOperation(id,{description:e.target.value},'description');
  $('#opNoteB').onclick=()=>{const v=$('#opNote').value.trim();if(v){DB.addNote(id,v);viewOp(id,'apercu');}};
 }
@@ -697,7 +739,7 @@ function restoreSim(opId,sid){const op=DB.load().operations[opId];const s=op.sim
  HYP=Object.assign({},H0,s.hypotheses);store.set('terralis-hyp',HYP);curSc=s.scenario;curM=s.methode;dC=s.dC||0;dP=s.dP||0;siteOp=opId;
  const sp=s.parcelles&&s.parcelles.length>1?sitePOf(s.parcelles):null;site=sp?Object.assign(sp,{label:op.nom,opId}):null;const zi=zoneIdx((s.parcelles||[])[0]);if(zi>=0)pick(zi);
  restored=s;location.hash='bilan';toast(`${s.label} restaurée`);}
-function opNego(op){const id=op.id;const n=op.negociation;const b=$('#opBody');const last=op.simulations[0];
+function opNego(op,b=$('#opBody')){const id=op.id;const n=op.negociation;const last=op.simulations[0];
  const ev=n.evenements;const money=v=>v!=null&&v!==''?eur(+v):'—';
  b.innerHTML=`<div class="split"><div class="card"><div class="card-h"><h3>Chronologie</h3></div>
   <ul class="tl nego">${ev.map(e=>`<li><span class="xs faint">${dt(e.date)}</span><span><span class="badge ${e.type==='offre'?'st-check':e.type==='contre_offre'?'st-calc':e.type==='accord'?'st-ok':'st-todo'} plain">${esc((DB.NEGO_TYPES.find(t=>t[0]===e.type)||[0,e.type])[1])}</span>${e.montant!=null?` <b style="color:var(--navy)">${eur(e.montant)}</b>`:''}${e.par?` <span class="muted small">· ${esc(e.par)}</span>`:''}${e.texte?`<br><span class="small">${esc(e.texte)}</span>`:''}</span></li>`).join('')||'<li><span></span><span class="muted small">Aucun échange enregistré.</span></li>'}</ul>
@@ -711,7 +753,7 @@ function opNego(op){const id=op.id;const n=op.negociation;const b=$('#opBody');c
  [['#nPd','prixDemande'],['#nPc','prixCible'],['#nPm','prixMax']].forEach(([s,f])=>$(s).onchange=e=>{DB.setNego(id,{[f]:num(e.target.value)});viewOp(id,'negociation');});
  [['#nC','contact'],['#nCo','coordonnees'],['#nCd','conditions']].forEach(([s,f])=>$(s).onchange=e=>DB.setNego(id,{[f]:e.target.value}));
  $('#nAdd').onclick=()=>{const m=$('#nM').value;DB.addNegoEvent(id,{date:$('#nD').value,type:$('#nT').value,montant:m===''?null:+m,par:$('#nP').value,texte:$('#nX').value});viewOp(id,'negociation');toast('Échange enregistré');};}
-function opAcq(op){const id=op.id;const b=$('#opBody');const done=op.acquisition.filter(a=>a.statut==='recu'||a.statut==='na').length;
+function opAcq(op,b=$('#opBody')){const id=op.id;const done=op.acquisition.filter(a=>a.statut==='recu'||a.statut==='na').length;
  b.innerHTML=`<div class="card flush"><div class="card-h"><h3>Checklist d'acquisition</h3><span class="small faint">${done}/${op.acquisition.length} éléments réglés</span></div><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Élément</th><th>Statut</th><th>Date</th><th>Note</th></tr></thead><tbody>${op.acquisition.map((a,i)=>`<tr><td style="font-weight:500">${esc(a.t)}</td><td><select data-as="${i}" aria-label="Statut">${DB.ACQ_STATUTS.map(([k,l])=>`<option value="${k}" ${k===a.statut?'selected':''}>${l}</option>`).join('')}</select></td><td><input type="date" data-ad="${i}" value="${esc(a.date)}" aria-label="Date"></td><td><input data-an="${i}" value="${esc(a.note)}" placeholder="Note"></td></tr>`).join('')}</tbody></table></div></div>
  <p class="xs faint" style="margin-top:10px">Outil de suivi : il ne remplace pas la vérification juridique par le notaire ou l'avocat.</p>`;
  b.querySelectorAll('[data-as]').forEach(s=>s.onchange=()=>{DB.setAcq(id,+s.dataset.as,{statut:s.value});viewOp(id,'acquisition');});
@@ -785,9 +827,9 @@ function viewComite(el,t,back){
  `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Présentation pour le comité d'investissement</h3><span class="small faint">13 pages · chiffres calculés par Terralis, textes relus par vous</span></div>
   <div class="hyp"><div><label for="cmSoc">Société</label><input id="cmSoc" value="${esc(d.societe)}" placeholder="Raison sociale"></div>${isOp&&op.simulations.length?`<div><label for="cmSim">Simulation utilisée</label><select id="cmSim">${op.simulations.map(s=>`<option value="${s.id}" ${s.id===(CM.simId||op.simulations[0].id)?'selected':''}>${esc(s.label)} · ${dt(s.date)}</option>`).join('')}</select></div>`:''}<div><label for="cmVer">Verdict proposé</label><select id="cmVer">${T.VERDICTS.map(([k,l])=>`<option value="${k}" ${k===tx.verdict?'selected':''}>${l}</option>`).join('')}</select></div></div>
   <div class="field" style="margin-top:12px"><label for="cmDec">Décision demandée</label><input id="cmDec" value="${esc(d.decision)}"></div>
-  <div class="row" style="margin-top:14px"><button id="cmIA">${ic('doc')}Rédiger avec Claude</button><button class="ghost" id="cmAuto">Texte automatique (sans IA)</button><button class="ghost" id="cmSave">${ic('book')}Enregistrer la version</button><button id="cmPptx" ${bloquants?'disabled':''}>${ic('arrow')}Exporter en PowerPoint</button></div>
+  <div class="row" style="margin-top:14px"><button id="cmIA">${ic('doc')}Rédiger avec Claude</button><button class="ghost" id="cmAuto">Texte automatique (sans IA)</button><button class="ghost" id="cmSave">${ic('book')}Enregistrer la version</button><button id="cmPptx" ${bloquants||d.alertes.demo?'disabled':''} title="${d.alertes.demo?'Export bloqué : hypothèses de démonstration':bloquants?'Export bloqué : points à corriger':''}">${ic('arrow')}Exporter en PowerPoint</button></div>
   <p class="xs faint" style="margin:10px 0 0">« Rédiger avec Claude » envoie le dossier (sans géométrie ni données personnelles des propriétaires) à l'API d'Anthropic, modèle ${T.MODELE}. Claude n'écrit que les textes ; tout chiffre absent du dossier ou toute source inconnue est signalé et bloque l'export jusqu'à correction.</p><div id="cmMsg"></div></div>
- ${d.alertes.demo?`<div class="alert bad" style="margin-bottom:16px"><span><b>Bilan fondé sur des valeurs de démonstration.</b> ${esc(d.alertes.clesDemo.join(', '))}. Chaque page portera un bandeau rouge tant que ces valeurs ne sont pas remplacées par vos ratios (Paramètres), puis la simulation enregistrée à nouveau.</span></div>`:''}
+ ${d.alertes.demo?`<div class="alert bad" style="margin-bottom:16px"><span><b>Export bloqué : le bilan repose sur des valeurs de démonstration.</b> ${esc(d.alertes.clesDemo.join(', '))}. Remplacez-les par vos ratios sourcés, puis enregistrez à nouveau la simulation. Vous pouvez préparer et enregistrer les textes en attendant. <a href="#parametres">Corriger les ratios</a></span></div>`:''}
  ${d.alertes.sansSimulation?`<div class="alert warn" style="margin-bottom:16px"><span>Aucune simulation dans ce dossier : les pages Bilan, Sensibilité et Programme seront vides. ${isOp?'Enregistrez un bilan depuis l\'onglet Faisabilité.':''}</span></div>`:''}
  ${bloquants?`<div class="alert bad" style="margin-bottom:16px"><span><b>${bloquants} point(s) à corriger avant l'export.</b> Modifiez le texte concerné : un texte que vous avez modifié est considéré comme assumé par vous.</span></div>`:''}
  <div class="split"><div class="stack-v"><div class="card"><h3>Textes de la présentation</h3>
@@ -796,7 +838,7 @@ function viewComite(el,t,back){
   ${block('lecture_site','Le site')}${block('lecture_urbanisme','Urbanisme')}${block('lecture_programme','Programme retenu')}${block('lecture_marche','Marché')}${block('lecture_bilan','Bilan promoteur')}${block('lecture_sensibilite','Sensibilité')}${block('recommandation_prix','Prix d\'acquisition')}${block('prochaines_etapes','Prochaines étapes')}${block('questions_commune','Questions à la commune')}${block('points_a_confirmer','Points à confirmer')}</div></div>
  <div class="stack-v"><div class="card"><h3>Chiffres repris dans la présentation</h3><table class="kv">${Object.values(ch).map(c=>`<tr><th>${esc(c.libelle)} <span class="xs faint">${esc(c.source)}</span></th><td class="n">${esc(c.affiche)}</td></tr>`).join('')}</table><p class="xs faint" style="margin:8px 0 0">Ces valeurs viennent du dossier et de la simulation ${d.simulation?`« ${esc(d.simulation.label)} »`:''}. Elles ne sont jamais écrites par l'IA.</p></div>
   <div class="card"><h3>Sources du dossier</h3><ul class="tl">${d.sources.map(s=>`<li><span class="xs faint">${esc(s.id)}</span><span class="small">${s.url?`<a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.libelle)}</a>`:esc(s.libelle)}${s.date?` <span class="faint">· ${esc(fmtDate(String(s.date).slice(0,10)))}</span>`:''}${s.nature==='demo'?' <span class="badge st-bad">démo</span>':''}</span></li>`).join('')}</ul></div>
-  <div class="card"><h3>Versions enregistrées</h3>${vers.length?`<ul class="tl">${vers.map(v=>`<li><span class="xs faint">${dtt(v.date)}</span><span><b style="font-weight:500">${esc(v.label)}</b> <span class="muted small">· ${esc(v.origine||'')}</span>${v.demo?' <span class="badge st-bad">démo</span>':''}<br><button class="ghost sm" data-vo="${v.id}">Ouvrir</button> <button class="ghost sm" data-vx="${v.id}">Exporter</button></span></li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">Aucune version. Chaque export enregistre une version figée (dossier, textes, chiffres).</p>'}</div></div></div>`;
+  <div class="card"><h3>Versions enregistrées</h3>${vers.length?`<ul class="tl">${vers.map(v=>`<li><span class="xs faint">${dtt(v.date)}</span><span><b style="font-weight:500">${esc(v.label)}</b> <span class="muted small">· ${esc(v.origine||'')}</span>${v.demo?' <span class="badge st-bad">démo</span>':''}<br><button class="ghost sm" data-vo="${v.id}">Ouvrir</button> <button class="ghost sm" data-vx="${v.id}" ${v.demo?'disabled title="Version sur hypothèses de démonstration : export bloqué"':''}>Exporter</button></span></li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">Aucune version. Chaque export enregistre une version figée (dossier, textes, chiffres).</p>'}</div></div></div>`;
  const rerender=()=>viewComite(el,t,back);
  const setF=(k,i,patch)=>{const v=tx.champs[k];const tgt=i===''||i==null?v:v[+i];Object.assign(tgt,patch,{origine:'utilisateur'});CM.saved=false;};
  el.querySelectorAll('[data-tx]').forEach(a=>{a.oninput=()=>{const [k,i]=a.dataset.tx.split('|');setF(k,i,{texte:a.value});};a.onchange=rerender;});
@@ -827,7 +869,7 @@ async function comiteIA(el,t,back){const T=window.TerralisComite;const msg=$('#c
  CM.texte=j.texte;CM.modele=j.modele;CM.saved=false;viewComite(el,t,back);toast(j.problemes.length?`Texte rédigé : ${j.problemes.length} point(s) à vérifier`:'Texte rédigé par Claude, à relire');}
 let pptxLib=null;
 function loadPptx(){if(window.PptxGenJS)return Promise.resolve(window.PptxGenJS);return pptxLib||(pptxLib=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/pptxgen.bundle.js';s.onload=()=>ok(window.PptxGenJS);s.onerror=()=>{pptxLib=null;ko(new Error('pptxgenjs'));};document.head.appendChild(s);}));}
-async function comiteExport(d,tx,v){try{const L=await loadPptx();const pres=window.TerralisComite.pptx(L,d,tx,{version:v&&v.label,modele:v&&v.modele});
+async function comiteExport(d,tx,v){if(d&&d.alertes&&d.alertes.demo){toast('Export bloqué : cette version repose sur des hypothèses de démonstration');return;}try{const L=await loadPptx();const pres=window.TerralisComite.pptx(L,d,tx,{version:v&&v.label,modele:v&&v.modele});
  const name=`Comite - ${d.nom.replace(/[\\/:*?"<>|]/g,'-')} - ${v?v.label:'brouillon'}.pptx`;
  const blob=await pres.write({outputType:'blob'});if(await saveFile(name,blob))toast('PowerPoint exporté'+(v?` (${v.label})`:''));}catch(e){toast('Export impossible : '+(e.message||e));}}
 /* ---------- sauvegarde : export / import ---------- */
