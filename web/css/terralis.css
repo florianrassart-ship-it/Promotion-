@@ -453,3 +453,11 @@ table.kv.ech th{width:auto;white-space:normal}table.kv.ech thead th{color:var(--
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 16px}.rgrid>div{display:flex;flex-direction:column;gap:2px}.rgrid b{font-weight:500;font-variant-numeric:tabular-nums}
 dialog .dlg.wide,.dlg.wide{width:min(860px,92vw)}
 .todo li.done{opacity:.6}.todo li.done .chk span{text-decoration:line-through}h3.neg,.neg{color:var(--rose-700)}.cnt.late{background:#FBEBEB;color:var(--rose-700)}
+/* Recherche par critères */
+.prospect td{vertical-align:top}
+.prospect tbody tr[data-k]:hover td{background:var(--subtle)}
+.prospect tr.on td{background:var(--blue-50)}
+.prospect td .badge{margin:0 2px 3px 0}
+.prospect{width:100%}
+.prospect .badge{white-space:normal;line-height:1.25}
+.prospect tr.detail .grid3{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}

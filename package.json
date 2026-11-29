@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/relay.test.mjs && node tests/spw.test.mjs && node tests/bilan.test.mjs && node tests/db.test.mjs && node tests/comite.test.mjs && node tests/comite-api.test.mjs && node tests/marche.test.mjs",
+    "test": "node tests/relay.test.mjs && node tests/spw.test.mjs && node tests/bilan.test.mjs && node tests/db.test.mjs && node tests/comite.test.mjs && node tests/comite-api.test.mjs && node tests/marche.test.mjs && node tests/prospect.test.mjs",
     "inventaire": "node scripts/inventaire.mjs data/wallonie",
     "dev": "npx wrangler dev"
   },

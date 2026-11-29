@@ -10,7 +10,7 @@
 //      permis d'urbanisation, SOL, façade sur domaine non cadastré ;
 //   4. score (même barème que la zone test) et recommandation de programme par le simulateur.
 // Les parts (zone, bâti, inondation) sont estimées par échantillonnage régulier de points dans la
-// parcelle (une centaine de points), méthode indiquée à l'écran.
+// parcelle (environ 200 points), méthode indiquée à l'écran.
 
 export const SPW_PATH = '/arcgis/rest/services';
 let BASE = (typeof location !== 'undefined' && location.hostname === 'geoservices.wallonie.be') ? SPW_PATH : '/api/spw' + SPW_PATH;
@@ -112,12 +112,14 @@ export function inPoly(x, y, rings) { let c = false; for (const r of rings) if (
 const inBox = (x, y, b) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 export const overlap = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 // Points d'échantillonnage : grille régulière dans la parcelle (environ n points).
-export function samplePoints(rings, n = 120) {
+export function samplePoints(rings, n = 200) {
   const b = bbox(rings), A = polyArea(rings); if (!(A > 0)) return [];
-  let step = Math.max(0.5, Math.sqrt(A / n)), pts = [];
+  const W = b[2] - b[0], H = b[3] - b[1]; let step = Math.max(0.5, Math.sqrt(A / n)), pts = [];
   for (let k = 0; k < 3; k++) {
+    // grille alignée sur la boîte englobante (pas ajusté pour tomber juste sur la largeur et la hauteur)
+    const nx = Math.max(1, Math.round(W / step)), ny = Math.max(1, Math.round(H / step)), sx = W / nx, sy = H / ny;
     pts = [];
-    for (let x = b[0] + step / 2; x < b[2]; x += step) for (let y = b[1] + step / 2; y < b[3]; y += step) if (inPoly(x, y, rings)) pts.push([x, y]);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = b[0] + (i + 0.5) * sx, y = b[1] + (j + 0.5) * sy; if (inPoly(x, y, rings)) pts.push([x, y]); }
     if (pts.length >= n / 3) break; step /= 2;
   }
   return pts;

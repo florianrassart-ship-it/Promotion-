@@ -121,14 +121,14 @@ function drawOut() {
    <div class="card"><h3>Comment lire les résultats</h3><ul class="small muted" style="margin:0;padding-left:18px">
     <li><b>Score sur 100</b> : même barème que la zone test (zone d'habitat, surface, part bâtie, façade, inondation, sol). Le détail s'ouvre en cliquant sur une ligne.</li>
     <li><b>Programme recommandé</b> : celui qui dégage le prix de terrain le plus élevé avec vos hypothèses du simulateur (marge sur chiffre d'affaires), parmi les programmes cochés et sous votre densité maximale.</li>
-    <li><b>Parts</b> (zone, bâti, inondation) : estimées sur une grille d'une centaine de points dans la parcelle. <b>Façade</b> : longueur du contour qui borde un espace non cadastré, en général la voirie.</li>
+    <li><b>Parts</b> (zone, bâti, inondation) : estimées sur une grille d'environ 200 points dans la parcelle (précision de quelques %). <b>Façade</b> : longueur du contour qui borde un espace non cadastré, en général la voirie.</li>
     <li><b>Analyse complète</b> : interroge les 14 couches de l'analyse rapide et classe le terrain selon ce qui en ressort.</li></ul></div></div>
   ${RES.hypDemo ? `<div class="alert warn" style="margin-bottom:16px"><span><b>Prix maximum calculés avec des hypothèses de démonstration.</b> Appliquez un jeu de ratios sourcés dans la <a href="#bibliotheque">Bibliothèque</a>, puis relancez la recherche.</span></div>` : ''}
   <div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Terrains à bon potentiel</h3><div class="row">
     <button class="sm" id="crAna" ${!ok.length ? 'disabled' : ''}>${ic('scan')}Analyse complète des ${Math.min(10, ok.length)} premiers</button>
     <button class="ghost sm" id="crCsv">${ic('doc')}Exporter (CSV)</button>
     ${ex.length ? `<label class="chk small" style="min-height:0"><input type="checkbox" id="crEx" ${showExcl ? 'checked' : ''}> Afficher les ${ex.length} exclues</label>` : ''}</div></div>
-   ${list.length ? `<div class="scroll"><table class="prospect"><thead><tr><th>#</th><th>Parcelle</th><th class="n">Surface</th><th class="n">Dans vos zones</th><th class="n">Bâti</th><th class="n">Façade</th><th>Points d'attention</th><th>Score</th><th>Recommandation</th><th class="n">Prix max terrain</th><th>Analyse complète</th></tr></thead>
+   ${list.length ? `<div class="scroll"><table class="prospect"><thead><tr><th>#</th><th>Parcelle</th><th class="n">Surface</th><th class="n">Bâti · façade</th><th>Points d'attention</th><th>Score</th><th>Recommandation et prix max du terrain</th><th>Analyse complète</th></tr></thead>
    <tbody>${list.map((r, i) => row(r, i)).join('')}</tbody></table></div>` : `<p class="muted small">Aucun terrain ne répond à tous vos critères. Élargissez la surface, la part bâtie ou les zones.</p>`}
    <p class="xs faint" style="margin:10px 0 0">Sources consultées en direct : ${RES.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.nom)}</a>`).join(' · ')}. Surfaces calculées sur le plan, pas la contenance légale. Données indicatives : seul un certificat d'urbanisme engage la commune.</p></div>
   ${analysed ? synthese() : ''}`;
@@ -154,22 +154,22 @@ function attention(r) {
 function recTxt(r) {
   if (!r.rec) return '–';
   if (!r.rec.ok) return `<span class="small muted">${app.esc(r.rec.motif)}</span>`;
-  return `<b>${app.esc(r.rec.nom)}</b><br><span class="small muted">${r.rec.n} ${app.esc(r.rec.unit)}${r.rec.densite != null ? ` · ${r.rec.densite} log./ha` : ''}</span>`;
+  return `<b>${app.esc(r.rec.nom)}</b> · ${r.rec.n} ${app.esc(r.rec.unit)}<br><span class="small muted">${r.rec.densite != null ? `${r.rec.densite} log./ha · ` : ''}prix max <b style="color:var(--navy)">${app.eur(r.rec.L)}</b> (${app.eur(r.rec.Lm2)}/m²)</span>`;
 }
 function row(r, i) {
   const { esc, ic, eur, m2 } = app; const a = ANA[r.k];
   const main = `<tr data-k="${esc(r.k)}" class="${openRow === r.k ? 'on' : ''}" style="cursor:pointer${r.exclu.length ? ';opacity:.6' : ''}">
    <td class="n faint">${i + 1}</td>
    <td><b>${esc(r.k)}</b><br><span class="xs faint">${esc(r.div || '')}${r.sect ? ' · section ' + esc(r.sect) : ''}</span></td>
-   <td class="n">${m2(r.A)}</td><td class="n">${pc(r.zSel)}<br><span class="xs faint">${esc((r.zones || []).join(', '))}</span></td><td class="n">${pc(r.bratio)}</td><td class="n">${r.front == null ? pc(null) : r.front + ' m'}</td>
+   <td class="n">${m2(r.A)}<br><span class="xs faint">${pc(r.zSel)} ${esc((r.zones || []).join(', ').toLowerCase())}</span></td><td class="n">${pc(r.bratio)} bâti<br><span class="xs faint">façade ${r.front == null ? 'à confirmer' : r.front + ' m'}</span></td>
    <td>${attention(r)}</td><td><span class="score"><i style="--v:${r.score}%"></i>${r.score}</span><br><span class="xs faint">${r.potentiel}</span></td>
-   <td>${recTxt(r)}</td><td class="n">${r.rec && r.rec.ok ? `<b>${eur(r.rec.L)}</b><br><span class="xs faint">${eur(r.rec.Lm2)}/m²</span>` : '–'}</td>
+   <td>${recTxt(r)}</td>
    <td>${a ? (a.busy ? '<span class="small muted">En cours…</span>' : a.err ? `<span class="badge st-bad">Échec</span>` : `<span class="badge ${a.v.cls}">${esc(a.v.t)}</span>`) : `<button class="ghost sm" data-act="ana" data-k="${esc(r.k)}">${ic('scan')}Analyser</button>`}</td></tr>`;
   return main + (openRow === r.k ? detail(r) : '');
 }
 function detail(r) {
   const { esc, ic, eur, m2 } = app; const a = ANA[r.k];
-  return `<tr class="detail"><td colspan="11" style="background:var(--subtle)"><div class="grid3" style="padding:8px 4px">
+  return `<tr class="detail"><td colspan="8" style="background:var(--subtle)"><div class="grid3" style="padding:8px 4px">
    <div><p class="group-t" style="margin-top:0">Score : ${r.score} / 100</p><table>${r.parts.map(([l, v]) => `<tr><td class="small">${esc(l)}</td><td class="n ${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${v}</td></tr>`).join('')}</table></div>
    <div><p class="group-t" style="margin-top:0">Recommandation de développement</p>${r.rec && r.rec.ok ? `<p style="margin:0 0 6px"><b>${esc(r.rec.nom)}</b> : ${r.rec.n} ${esc(r.rec.unit)}${r.rec.densite != null ? `, ${r.rec.densite} logements/ha sur la partie habitat` : ''}. Prix maximum du terrain : <b>${eur(r.rec.L)}</b> (${eur(r.rec.Lm2)}/m²).</p>
      <ul class="small muted" style="margin:0 0 6px;padding-left:18px">${r.rec.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
