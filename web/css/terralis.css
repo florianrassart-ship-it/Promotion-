@@ -496,3 +496,9 @@ dialog .dlg.wide,.dlg.wide{width:min(860px,92vw)}
 .prospect{width:100%}
 .prospect .badge{white-space:normal;line-height:1.25}
 .prospect tr.detail .grid3{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+/* Planning : chronologie */
+.chrono{width:100%;min-width:760px;height:auto;display:block;margin-top:8px}
+.chrono .ct{font-size:11px;fill:var(--text-3,#6b7280)}
+.chrono .cl{font-size:12.5px;fill:var(--ink)}.chrono .cl.late{fill:var(--rose-700)}.chrono .cl.na{fill:var(--text-3,#9ca3af)}
+table.plan input,table.plan select{min-width:0;width:100%}
+table.plan td{vertical-align:top}table.plan tr.na td:first-child{color:var(--text-3,#9ca3af);text-decoration:line-through}

@@ -280,6 +280,38 @@
     for (const [k, l] of COMPROMIS) if (k !== 'acteReelle' && k !== 'date') rappel(op, 'compromis:' + k, l, c[k] && !(k === 'actePrevue' && c.acteReelle) ? c[k] : '');
     touchOp(id, 'Compromis et acte', Object.keys(patch).join(', ')); persist('Compromis et acte', op.nom, { operation: id }); return c;
   }
+  /* planning (cahier § 20 A) : 13 jalons par défaut, aucun délai imposé ; les dates saisies ailleurs (comité, offre, compromis, acte) sont reprises */
+  const JALONS = [['comite', 'Comité d’investissement'], ['offre', 'Offre remise'], ['cu', 'Certificat d’urbanisme : demande puis réponse', 1], ['commune', 'Réunion de projet avec la commune'],
+    ['sol', 'Schéma d’orientation local : lancement puis adoption', 1], ['compromis', 'Compromis signé'], ['depot', 'Dépôt de la demande de permis'], ['permis', 'Permis délivré'], ['recours', 'Fin du délai de recours'],
+    ['cs', 'Réalisation des conditions suspensives'], ['acte', 'Acte d’acquisition'], ['travaux', 'Début des travaux'], ['commercialisation', 'Début de la commercialisation']];
+  const JALON_STATUTS = [['a_venir', 'À venir'], ['en_cours', 'En cours'], ['fait', 'Fait'], ['en_retard', 'En retard'], ['na', 'Sans objet']];
+  // Dates reprises d'autres onglets : [champ du jalon, valeur, libellé de la source]
+  function jalonLiens(op, k) {
+    const n = nego(op); const c = n.compromis; const of = n.offres.filter(o => o.statut !== 'brouillon')[0] || n.offres[0];
+    if (k === 'comite') return op.dateComite ? [['prevue', op.dateComite, 'date de comité du projet']] : [];
+    if (k === 'offre') return of ? [[of.statut === 'brouillon' ? 'prevue' : 'reelle', of.date, 'tableau des offres']].concat(of.statut === 'brouillon' ? [] : [['prevue', of.date, 'tableau des offres']]) : [];
+    if (k === 'compromis') return c.date ? [['prevue', c.date, 'compromis et acte'], ['reelle', c.date, 'compromis et acte']] : [];
+    if (k === 'cs') return c.dateLimiteCS ? [['prevue', c.dateLimiteCS, 'date limite des conditions suspensives']] : [];
+    if (k === 'acte') return [c.actePrevue && ['prevue', c.actePrevue, 'acte prévu'], c.acteReelle && ['reelle', c.acteReelle, 'acte signé']].filter(Boolean);
+    return [];
+  }
+  function jalons(op, opts = {}) {
+    if (!op.jalons) { let prev = ''; op.jalons = JALONS.map(([k, nom, per]) => { const j = { id: uid('j'), k, nom, periode: !!per, prevue: '', fin: '', reelle: '', statut: '', responsable: '', depend: prev, note: '', doc: '', na: k === 'sol' && opts.zacc === false }; prev = j.id; return j; }); }
+    for (const j of op.jalons) { j.lie = {}; for (const [f, v, src] of jalonLiens(op, j.k)) { j[f] = v; j.lie[f] = src; } }
+    return op.jalons;
+  }
+  function jalonStatut(j, today = now().slice(0, 10)) { if (j.na) return 'na'; if (j.reelle) return 'fait'; if (j.statut === 'en_cours') return (j.fin || j.prevue) && (j.fin || j.prevue) < today ? 'en_retard' : 'en_cours'; return j.prevue && j.prevue < today ? 'en_retard' : 'a_venir'; }
+  function dependants(op, jid) { const out = []; const walk = id => op.jalons.filter(j => j.depend === id).forEach(j => { if (!out.includes(j)) { out.push(j); walk(j.id); } }); walk(jid); return out; }
+  function setJalon(id, jid, patch, decaler) {
+    const op = load().operations[id]; jalons(op); const j = op.jalons.find(x => x.id === jid); if (!j) return null;
+    const old = j.prevue; Object.assign(j, patch); let n = 0;
+    if (decaler && old && patch.prevue && old !== patch.prevue) { const dd = Math.round((new Date(patch.prevue) - new Date(old)) / 864e5);
+      for (const x of dependants(op, jid)) if (!x.reelle && !(x.lie || {}).prevue) { if (x.prevue) { x.prevue = addDays(x.prevue, dd); n++; } if (x.fin) x.fin = addDays(x.fin, dd); } }
+    touchOp(id, 'Planning', `${j.nom}${patch.prevue ? ' : prévu le ' + patch.prevue : ''}${n ? ` (${n} jalon(s) décalé(s))` : ''}`); persist('Planning', op.nom, { operation: id }); return { jalon: j, decales: n };
+  }
+  function addJalon(id, j) { const op = load().operations[id]; jalons(op); const x = { id: uid('j'), k: 'perso', nom: j.nom, periode: false, prevue: j.prevue || '', fin: '', reelle: '', statut: '', responsable: '', depend: j.depend || '', note: '', doc: '', na: false };
+    op.jalons.push(x); touchOp(id, 'Jalon ajouté', x.nom); persist('Planning', op.nom, { operation: id }); return x; }
+  function delJalon(id, jid) { const op = load().operations[id]; jalons(op); const x = op.jalons.find(j => j.id === jid); op.jalons.forEach(j => { if (j.depend === jid) j.depend = x.depend; }); op.jalons = op.jalons.filter(j => j.id !== jid); touchOp(id, 'Jalon supprimé', x ? x.nom : ''); persist('Planning', op.nom, { operation: id }); }
   function setAcq(id, i, patch) { const op = load().operations[id]; Object.assign(op.acquisition[i], patch); touchOp(id, 'Acquisition', `${op.acquisition[i].t} : ${patch.statut || 'note'}`); persist('Acquisition', op.nom, { operation: id }); return op.acquisition[i]; }
 
   /* simulations versionnées : photographie complète des entrées et résultats */
@@ -373,7 +405,7 @@
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { MAITRISE, OFFRE_STATUTS, CONDITIONS, COMPROMIS, nego, setMaitrise, saveOffre, delOffre, setCompromis, load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { JALONS, JALON_STATUTS, jalons, jalonStatut, dependants, setJalon, addJalon, delJalon, MAITRISE, OFFRE_STATUTS, CONDITIONS, COMPROMIS, nego, setMaitrise, saveOffre, delOffre, setCompromis, load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,

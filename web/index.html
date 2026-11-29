@@ -366,6 +366,7 @@ function dashTop(){const d=DB.load(),today=new Date().toISOString().slice(0,10),
  const items=[];
  for(const op of actifs){for(const t of op.taches)if(!t.fait&&t.echeance&&t.echeance<=today)items.push({d:t.echeance,t:t.titre,o:op,k:t.auto?'Rappel':'Tâche',href:`#projets/${op.id}/${t.auto?'negociation':'planning'}`});
   op.phases.forEach((ph,i)=>{if(ph.statut!=='terminee'&&ph.echeance&&ph.echeance<=today)items.push({d:ph.echeance,t:'Phase : '+DB.PHASES[i].t,o:op,k:'Phase',href:`#projets/${op.id}/apercu`});});
+  for(const j of op.jalons||[])if(!j.na&&!j.reelle&&j.prevue&&j.prevue<=today&&!['comite','offre','compromis','cs','acte'].includes(j.k))items.push({d:j.prevue,t:'Jalon : '+j.nom,o:op,k:'Jalon',href:`#projets/${op.id}/planning`});
   if(op.dateComite&&op.dateComite>=today&&op.dateComite<=in7)items.push({d:op.dateComite,t:'Comité visé',o:op,k:'Comité',href:`#projets/${op.id}/presentation`});}
  for(const t of DB.tachesG())if(!t.fait&&t.echeance&&t.echeance<=today){const c=t.contact&&DB.contact(t.contact);items.push({d:t.echeance,t:t.titre,o:{nom:c?DB.contactNom(c):(dossierNom(t.dossier)||'Tâche')},k:'Tâche',href:c?`#contacts/${c.id}`:'#taches'});}
  items.sort((a,b)=>a.d.localeCompare(b.d));
@@ -820,7 +821,7 @@ function tabDot(op,k,ks){const n=op.negociation||{};const demo=sim=>sim&&window.
   case 'marche':return !ks.length?['vide','Aucune parcelle']:(op.references||[]).length?['ok','Données publiques et références de l\'équipe']:['part','Données publiques automatiques ; aucune référence de l\'équipe'];
   case 'bilan':return op.simulations.length?(demo(op.simulations[0])?['part','Dernière simulation sur hypothèses de démonstration']:['ok','Simulation enregistrée']):['vide','Aucune simulation'];
   case 'negociation':return n.prixDemande||n.evenements&&n.evenements.length||(n.offres||[]).length||Object.keys(n.maitrise||{}).length?['ok','Négociation suivie']:['vide','Rien de saisi'];
-  case 'planning':return op.taches.length||op.documents.length?['ok','Tâches ou documents']:['vide','Aucune tâche ni document'];
+  case 'planning':return op.taches.length||op.documents.length||(op.jalons||[]).some(j=>j.prevue||j.reelle)?['ok','Jalons, tâches ou documents']:['vide','Aucune tâche ni document'];
   case 'presentation':return (op.comites||[]).length?['ok','Version de comité enregistrée']:['vide','Aucune version'];}return null;}
 function viewOp(id,tab='apercu'){tab=OPTAB_ALIAS[tab]||tab;
  const op=DB.load().operations[id];const el=$('#opsV');
@@ -834,7 +835,7 @@ function viewOp(id,tab='apercu'){tab=OPTAB_ALIAS[tab]||tab;
  $('#opAb').onclick=()=>{if(op.etape==='abandonne'){DB.updateOperation(id,{etape:'',motifAbandon:''},'projet repris');viewOp(id,tab);return;}
   const d=dialog('Abandonner le projet',`<div class="field"><label for="abM">Motif de l'abandon (obligatoire)</label><textarea id="abM" rows="3" required></textarea></div>`,`<button value="ok" id="abOk">Confirmer l'abandon</button>`);
   d.querySelector('#abOk').onclick=ev=>{const m=d.querySelector('#abM').value.trim();if(!m){ev.preventDefault();d.querySelector('#abM').reportValidity();return;}DB.updateOperation(id,{etape:'abandonne',motifAbandon:m},'abandon : '+m);viewOp(id,tab);};};
- ({apercu:opApercu,site:opFoncier,urbanisme:opUrba,bilan:opFaisa,planning:opDocs,journal:opHist,
+ ({apercu:opApercu,site:opFoncier,urbanisme:opUrba,bilan:opFaisa,planning:o=>{$('#opBody').innerHTML='<div id="plB"></div><div id="docB" style="margin-top:16px"></div>';opPlan(o,$('#plB'));opDocs(o,$('#docB'));},journal:opHist,
   negociation:o=>{$('#opBody').innerHTML='<div id="opFoncB"></div><div id="opNegoB" style="margin-top:16px"></div><div id="opFoncC" style="margin-top:16px"></div><div id="opAcqB" style="margin-top:16px"></div>';opFonc(o,$('#opFoncB'),$('#opFoncC'));opNego(o,$('#opNegoB'));opAcq(o,$('#opAcqB'));},
   marche:o=>opMarche(o),
   presentation:()=>viewComite($('#opBody'),{type:'operation',id})}[tab]||opApercu)(op);
@@ -988,7 +989,47 @@ function opAcq(op,b=$('#opBody')){const id=op.id;const done=op.acquisition.filte
  b.querySelectorAll('[data-as]').forEach(s=>s.onchange=()=>{DB.setAcq(id,+s.dataset.as,{statut:s.value});viewOp(id,'acquisition');});
  b.querySelectorAll('[data-ad]').forEach(s=>s.onchange=()=>DB.setAcq(id,+s.dataset.ad,{date:s.value}));
  b.querySelectorAll('[data-an]').forEach(s=>s.onchange=()=>DB.setAcq(id,+s.dataset.an,{note:s.value}));}
-function opDocs(op){const id=op.id;const b=$('#opBody');const open=op.taches.filter(t=>!t.fait),closed=op.taches.filter(t=>t.fait);
+// Planning (cahier § 20 A) : chronologie à l'échelle des mois et liste éditable ; aucun délai n'est imposé.
+function chronoSVG(js){const today=new Date().toISOString().slice(0,10);const ds=js.flatMap(j=>[j.prevue,j.fin,j.reelle]).filter(Boolean).concat(today).sort();
+ const t=d=>new Date(d+'T12:00:00Z').getTime();const a=new Date(ds[0]+'T12:00:00Z'),z=new Date(ds[ds.length-1]+'T12:00:00Z');
+ const t0=Date.UTC(a.getUTCFullYear(),a.getUTCMonth(),1),t1=Date.UTC(z.getUTCFullYear(),z.getUTCMonth()+1,1);const nm=Math.round((t1-t0)/(30.44*864e5));
+ const L=260,W=1000,R=20,rh=26,top=34,H=top+js.length*rh+10;const x=d=>L+(t(d)-t0)/(t1-t0)*(W-L-R);const step=nm>24?3:nm>12?2:1;
+ const MO=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];let ticks='';
+ for(let i=0;i<=nm;i++){const d=new Date(t0);d.setUTCMonth(d.getUTCMonth()+i);const xx=L+(d.getTime()-t0)/(t1-t0)*(W-L-R);
+  ticks+=`<line x1="${xx}" x2="${xx}" y1="${top-6}" y2="${H}" stroke="var(--line)" stroke-width="${d.getUTCMonth()===0?1:.5}"/>`+(i%step===0&&i<nm?`<text x="${xx+3}" y="${top-12}" class="ct">${MO[d.getUTCMonth()]}${d.getUTCMonth()===0||i===0?' '+d.getUTCFullYear():''}</text>`:'');}
+ const col={fait:'var(--sage-700)',en_retard:'var(--rose-700)',en_cours:'var(--blue-600)',a_venir:'var(--navy)',na:'var(--line)'};
+ const rows=js.map((j,i)=>{const y=top+i*rh+rh/2;const st=DB.jalonStatut(j,today);const c=col[st];const d=j.reelle||j.prevue;
+  const bar=j.periode&&j.prevue&&j.fin?`<rect x="${x(j.prevue)}" y="${y-4}" width="${Math.max(2,x(j.fin)-x(j.prevue))}" height="8" rx="3" fill="${c}" opacity=".35"/>`:'';
+  const dia=d?`<path d="M${x(d)} ${y-7}L${x(d)+7} ${y}L${x(d)} ${y+7}L${x(d)-7} ${y}Z" fill="${st==='a_venir'||st==='en_cours'?'#fff':c}" stroke="${c}" stroke-width="2"><title>${esc(j.nom)} : ${dt(d)}</title></path>`:'';
+  return `<text x="8" y="${y+4}" class="cl${st==='na'?' na':''}${st==='en_retard'?' late':''}">${esc(j.nom.length>38?j.nom.slice(0,37)+'…':j.nom)}</text>${bar}${dia}`;}).join('');
+ const xt=x(today);return `<svg class="chrono" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chronologie des jalons">${ticks}${rows}<line x1="${xt}" x2="${xt}" y1="${top-6}" y2="${H}" stroke="var(--rose-700)" stroke-dasharray="3 3"/><text x="${xt+3}" y="${H-2}" class="ct" fill="var(--rose-700)">aujourd'hui</text></svg>`;}
+function opPlan(op,b){const id=op.id;const zacc=DB.operationParcelles(id).some(k=>{const p=P[zoneIdx(k)];return p&&p.zacc>0;});const js=DB.jalons(op,{zacc});const today=new Date().toISOString().slice(0,10);
+ const stL=k=>(DB.JALON_STATUTS.find(x=>x[0]===k)||[0,k])[1];const BD={a_venir:'st-todo',en_cours:'st-calc',fait:'st-ok',en_retard:'st-bad',na:'st-check'};
+ const lst=[...js].sort((a,b)=>((a.reelle||a.prevue||'9')+'').localeCompare((b.reelle||b.prevue||'9')+''));
+ const inp=(j,f,lbl)=>`<input type="date" data-jf="${f}" data-j="${j.id}" value="${esc(j[f]||'')}" aria-label="${lbl} ${esc(j.nom)}" ${j.lie&&j.lie[f]?`disabled title="Repris de : ${esc(j.lie[f])}"`:''}>${j.lie&&j.lie[f]?`<div class="xs faint">repris : ${esc(j.lie[f])}</div>`:''}`;
+ const vue=store.get('terralis-plvue','chrono');const dated=js.filter(j=>!j.na&&(j.prevue||j.reelle));const nRet=js.filter(j=>DB.jalonStatut(j,today)==='en_retard').length;
+ b.innerHTML=`<div class="card"><div class="card-h"><div><h3>Planning</h3><p class="small faint" style="margin:2px 0 0">${dated.length} jalon${dated.length>1?'s':''} daté${dated.length>1?'s':''} sur ${js.filter(j=>!j.na).length}${nRet?` · <span class="neg">${nRet} en retard</span>`:''} · aucune durée n'est imposée : les dates sont les vôtres</p></div>
+  <div class="seg" role="tablist"><button class="${vue==='chrono'?'on':''}" data-pv="chrono">Chronologie</button><button class="${vue==='liste'?'on':''}" data-pv="liste">Liste</button></div></div>
+  ${vue==='chrono'?(dated.length?`<div class="scroll">${chronoSVG(js.filter(j=>!j.na))}</div><p class="xs faint" style="margin:6px 0 0">Losange plein : jalon fait ou en retard ; losange vide : à venir ; barre : période (demande puis réponse). Ligne pointillée : aujourd'hui.</p>`:`<p class="muted small">Aucun jalon daté. Passez en vue Liste pour saisir les dates prévues ; celles du comité, des offres, du compromis et de l'acte sont reprises automatiquement.</p>`)
+  :`<div class="scroll" style="margin-top:8px"><table class="stack plan"><thead><tr><th>Jalon</th><th>Prévu</th><th>Fin de période</th><th>Réel</th><th>Statut</th><th>Responsable</th><th>Dépend de</th><th>Note</th><th></th></tr></thead><tbody>${lst.map(j=>{const st=DB.jalonStatut(j,today);return `<tr class="${j.na?'na':''}"><td style="font-weight:500">${esc(j.nom)}</td><td>${inp(j,'prevue','Date prévue')}</td><td>${j.periode?inp(j,'fin','Fin'):''}</td><td>${inp(j,'reelle','Date réelle')}</td>
+   <td><span class="badge ${BD[st]} plain">${stL(st)}</span><label class="chk xs" style="min-height:0;margin-top:4px"><input type="checkbox" data-jc="${j.id}" ${j.statut==='en_cours'?'checked':''} ${j.na||j.reelle?'disabled':''}> en cours</label><label class="chk xs" style="min-height:0"><input type="checkbox" data-jn="${j.id}" ${j.na?'checked':''}> sans objet</label></td>
+   <td><input data-jt="responsable" data-j="${j.id}" value="${esc(j.responsable)}" aria-label="Responsable"></td><td><select data-jd="${j.id}" aria-label="Dépend de"><option value="">—</option>${js.filter(x=>x.id!==j.id).map(x=>`<option value="${x.id}" ${x.id===j.depend?'selected':''}>${esc(x.nom.length>30?x.nom.slice(0,29)+'…':x.nom)}</option>`).join('')}</select></td>
+   <td><input data-jt="note" data-j="${j.id}" value="${esc(j.note)}" aria-label="Note"></td><td>${j.k==='perso'?`<button class="quiet sm" data-jx="${j.id}" aria-label="Supprimer le jalon">${ic('x')}</button>`:''}</td></tr>`;}).join('')}</tbody></table></div>
+   <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="jN" placeholder="Nouveau jalon (ex. Réunion avec le voisinage)"><input type="date" id="jP" aria-label="Date prévue" style="max-width:170px"><button class="sm" id="jAdd">Ajouter</button></div>`}</div>`;
+ b.querySelectorAll('[data-pv]').forEach(x=>x.onclick=()=>{store.set('terralis-plvue',x.dataset.pv);opPlan(DB.load().operations[id],b);});
+ const re=()=>viewOp(id,'planning');
+ b.querySelectorAll('[data-jf]').forEach(i=>i.onchange=()=>{const j=js.find(x=>x.id===i.dataset.j);const f=i.dataset.jf,v=i.value;
+  if(f==='prevue'&&j.prevue&&v&&v!==j.prevue){const dep=DB.dependants(op,j.id).filter(x=>!x.reelle&&x.prevue&&!(x.lie||{}).prevue);
+   if(dep.length){const dd=Math.round((new Date(v)-new Date(j.prevue))/864e5);const d=dialog('Décaler les jalons qui en dépendent ?',`<p class="small">« ${esc(j.nom)} » passe du ${dt(j.prevue)} au ${dt(v)} (${dd>0?'+':''}${dd} jours).</p><p class="small">Jalons qui en dépendent : ${dep.map(x=>esc(x.nom)).join(', ')}.</p>`,`<button value="ok" id="jdY">Décaler aussi ces ${dep.length} jalon${dep.length>1?'s':''}</button><button value="ok" class="ghost" id="jdN">Seulement ce jalon</button>`);
+    d.querySelector('#jdY').onclick=()=>{const r=DB.setJalon(id,j.id,{prevue:v},true);toast(`${r.decales} jalon(s) décalé(s)`);re();};d.querySelector('#jdN').onclick=()=>{DB.setJalon(id,j.id,{prevue:v});re();};return;}}
+  DB.setJalon(id,j.id,{[f]:v});re();});
+ b.querySelectorAll('[data-jt]').forEach(i=>i.onchange=()=>DB.setJalon(id,i.dataset.j,{[i.dataset.jt]:i.value}));
+ b.querySelectorAll('[data-jc]').forEach(i=>i.onchange=()=>{DB.setJalon(id,i.dataset.jc,{statut:i.checked?'en_cours':''});re();});
+ b.querySelectorAll('[data-jn]').forEach(i=>i.onchange=()=>{DB.setJalon(id,i.dataset.jn,{na:i.checked});re();});
+ b.querySelectorAll('[data-jd]').forEach(i=>i.onchange=()=>DB.setJalon(id,i.dataset.jd,{depend:i.value}));
+ b.querySelectorAll('[data-jx]').forEach(i=>i.onclick=()=>{DB.delJalon(id,i.dataset.jx);re();});
+ if($('#jAdd'))$('#jAdd').onclick=()=>{const n=$('#jN').value.trim();if(!n)return;DB.addJalon(id,{nom:n,prevue:$('#jP').value});re();};}
+function opDocs(op,b=$('#opBody')){const id=op.id;const open=op.taches.filter(t=>!t.fait),closed=op.taches.filter(t=>t.fait);
  const row=t=>`<li class="task ${t.fait?'done':''}"><label class="chk"><input type="checkbox" data-tk="${t.id}" ${t.fait?'checked':''}> <span>${esc(t.titre)}</span></label><span class="xs faint">${t.phase?esc(DB.phaseTitle(t.phase))+' · ':''}${t.responsable?esc(t.responsable)+' · ':''}${t.echeance?'échéance '+dt(t.echeance):''}</span><button class="quiet sm" data-td="${t.id}" aria-label="Supprimer">${ic('x')}</button></li>`;
  b.innerHTML=`<div class="split"><div class="card"><div class="card-h"><h3>Tâches</h3><span class="small faint">${open.length} ouverte(s)</span></div>
   <div class="filters"><input id="tT" placeholder="Nouvelle tâche" style="flex:2"><select id="tP"><option value="">Phase</option>${DB.PHASES.map(p=>`<option value="${p.k}">${p.t}</option>`).join('')}</select><input id="tR" placeholder="Responsable"><input type="date" id="tE" aria-label="Échéance"><button id="tAdd">Ajouter</button></div>
