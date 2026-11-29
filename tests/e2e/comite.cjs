@@ -54,6 +54,20 @@ const step = t => console.log('✓ ' + t);
   await p.goto(U + `#op/${ids.op}/presentation`); await p.waitForSelector('#cmIA');
   assert.ok(!(await p.isVisible('text=Export bloqué : le bilan repose')), 'plus d\'alerte démo'); step('ratios de la société : plus de blocage démonstration');
   const prixMax = await p.evaluate(id => window.TerralisDB.load().operations[id].simulations[0].resultat.L, ids.op);
+  // aperçu : une miniature par section ; sans données de marché, Démographie et Concurrence sont proposées mais décochées
+  assert.equal(await p.locator('.cm-th').count(), T.SECTIONS.length, 'une miniature par section');
+  assert.ok(!(await p.isChecked('[data-sec="demographie"]')) && await p.isChecked('[data-sec="bilan"]'), 'sections par défaut');
+  assert.ok(await p.isVisible('text=Ouvrez l\'onglet Marché'), 'invitation à joindre le marché');
+  // données du module Marché enregistrées sur l'opération (format pourComite) : reprises à l'affichage suivant
+  const mk = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/marche_comite.json'), 'utf8'));
+  await p.evaluate(([id, m]) => window.TerralisDB.updateOperation(id, { marche: m }, 'marché'), [ids.op, mk]);
+  await p.goto(U + `#op/${ids.op}/apercu`); await p.goto(U + `#op/${ids.op}/presentation`); await p.waitForSelector('#cmIA');
+  assert.ok(await p.isChecked('[data-sec="demographie"]') && await p.isChecked('[data-sec="concurrence"]'), 'marché joint : sections ajoutées');
+  assert.ok(await p.locator('.cm-th:has([data-sec="demographie"]) svg').count() > 0, 'aperçu du graphique démographique');
+  assert.ok((await p.inputValue('textarea[data-tx="lecture_demographie|"]')).includes('113 500'), 'texte automatique de démographie mis à jour');
+  await p.uncheck('[data-sec="questions"]'); await p.waitForTimeout(100);
+  assert.ok(!(await p.isChecked('[data-sec="questions"]')), 'section retirée');
+  step('aperçu, choix des sections, démographie et marché joints');
   await shot('comite-1-relecture');
 
   // rédaction : serveur sans clé
@@ -72,11 +86,13 @@ const step = t => console.log('✓ ' + t);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#cmPptx')]);
   const f = path.join(OUT || require('os').tmpdir(), 'comite-e2e.pptx'); await dl.saveAs(f);
   const out = JSON.parse(execFileSync('python3', [path.join(__dirname, '../pptx_check.py'), f], { encoding: 'utf8' }));
-  assert.equal(out.slides, 13); const L = T.dossier ? require('assert') && TerralisCalc.eur(prixMax) : '';
-  assert.ok(out.texts[7].includes(prixMax > 0 ? L : 'non viable'), 'bilan du .pptx = simulation enregistrée');
+  const L = TerralisCalc.eur(prixMax), pg = t => out.texts.findIndex(x => x.includes(t));
+  assert.ok(pg('Démographie et territoire') > 0 && out.charts[pg('Démographie et territoire')].length >= 1, 'page démographie avec graphiques');
+  assert.equal(pg('Questions attendues du comité'), -1, 'section décochée absente');
+  assert.ok(out.texts[pg('Bilan promoteur')].includes(prixMax > 0 ? L : 'non viable'), 'bilan du .pptx = simulation enregistrée');
   assert.ok(out.texts.every(t => !t.includes('VALEURS DE DÉMONSTRATION')), 'pas de bandeau démo');
-  assert.ok(out.texts[12].includes('rédigé(s) par Claude'), 'origine des textes en annexe');
-  step('PowerPoint exporté : 13 pages, prix maximum identique, sans bandeau démo, origine des textes');
+  assert.ok(out.texts[out.slides - 1].includes('rédigé(s) par Claude'), 'origine des textes en annexe');
+  step(`PowerPoint exporté : ${out.slides} pages selon les sections choisies, graphiques démographiques, prix maximum identique, origine des textes`);
   await p.waitForTimeout(200);
   const vers = await p.evaluate(id => window.TerralisDB.load().operations[id].comites.length, ids.op); assert.equal(vers, 1); step('version enregistrée dans l\'opération');
   await shot('comite-3-version');
