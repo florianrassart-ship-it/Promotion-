@@ -46,6 +46,7 @@
     <a class="nl" href="#tableau-de-bord" title="Tableau de bord"><svg class="i"><use href="#i-dash"/></svg><span class="lbl">Tableau de bord</span></a>
     <div class="sb-sec">Trouver</div>
     <a class="nl" href="#prospection" title="Prospection cartographique"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Prospection</span></a>
+    <a class="nl" href="#criteres" title="Recherche automatique de terrains par critères"><svg class="i"><use href="#i-filter"/></svg><span class="lbl">Recherche par critères</span></a>
     <a class="nl" href="#analyse" title="Analyse rapide d'une parcelle"><svg class="i"><use href="#i-scan"/></svg><span class="lbl">Analyse rapide</span></a>
     <a class="nl" href="#bilan" title="Simulateur et bilan"><svg class="i"><use href="#i-chart"/></svg><span class="lbl">Simulateur et bilan</span></a>
     <div class="sb-sec">Suivre</div>
@@ -140,6 +141,7 @@
   <section data-view="contacts"><div class="page" id="ctV"></div></section>
   <section data-view="taches"><div class="page" id="tkV"></div></section>
   <section data-view="bibliotheque"><div class="page" id="bibV"></div></section>
+  <section data-view="criteres"><div class="page" id="critV"></div></section>
   <section data-view="opportunites"><div class="page" id="oppV"></div></section>
   <section data-view="analyse"><div class="page" id="anaV"></div></section>
   <section data-view="simulateur"><div class="page" id="simu"></div></section>
@@ -589,7 +591,7 @@ function simuSeg(cur){return `<div class="seg"><button class="${cur==='simulateu
 function siteLabel(p){return p.multi>1?`${esc(p.label||'Ensemble')} · ${p.multi} parcelles`:`Parcelle ${esc(ref(p.k))}`;}
 function siteBanner(){const op=siteOp&&DB.load().operations[siteOp];let h='';
  if(restored)h+=`<div class="alert info" style="margin-bottom:12px"><span><b>${esc(restored.label)}</b> du ${dtt(restored.date)} restaurée : hypothèses, scénario et méthode de cette version sont rechargés.</span></div>`;
- if(site||op)h+=`<div class="alert info" style="margin-bottom:16px;justify-content:space-between"><span>${site?`Calcul sur l'ensemble de ${site.multi} parcelles (${m2(Math.round(site.A))}). Façade cumulée : approximation.`:''} ${op?`Projet : <a href="#op/${op.id}/faisabilite">${esc(op.nom)}</a>.`:''}</span><button class="quiet sm" onclick="clearSite()">Revenir à la parcelle seule</button></div>`;
+ if(site||op)h+=`<div class="alert info" style="margin-bottom:16px;justify-content:space-between"><span>${site?(site.multi>1?`Calcul sur l'ensemble de ${site.multi} parcelles (${m2(Math.round(site.A))}). Façade cumulée : approximation.`:`Terrain ${esc(site.label)} issu de la <a href="#criteres">recherche par critères</a> (${m2(Math.round(site.A))}, données SPW en direct).`):''} ${op?`Projet : <a href="#op/${op.id}/faisabilite">${esc(op.nom)}</a>.`:''}</span><button class="quiet sm" onclick="clearSite()">Revenir à la parcelle seule</button></div>`;
  return h;}
 
 /* ---------- simulations ---------- */
@@ -1005,14 +1007,22 @@ function opHist(op){$('#opBody').innerHTML=`<div class="card"><h3>Historique des
 let site=null,siteOp=null,restored=null;
 function curP(){return site||P[sel];}
 function simSnapshot(){const p=curP();const S=scenarios(p);const sc=S[curSc];const b=bilan(sc,curM,HYP,dC,dP);
- return {scenario:curSc,scenarioNom:sc.nom,methode:curM,dC,dP,hypotheses:Object.assign({},HYP),sources:Object.fromEntries(Object.entries(store.get('terralis-hyp-src',{})).filter(([k,v])=>v&&v.valeur===HYP[k])),parcelles:p.keys||[p.k],terrain:`${p.multi>1?p.multi+' parcelles · ':''}${m2(Math.round(p.A))}`,donnees:`SPW, extraction du ${fmtDate(D.m.ex)}`,
+ return {scenario:curSc,scenarioNom:sc.nom,methode:curM,dC,dP,hypotheses:Object.assign({},HYP),sources:Object.fromEntries(Object.entries(store.get('terralis-hyp-src',{})).filter(([k,v])=>v&&v.valeur===HYP[k])),parcelles:p.keys||[p.k],terrain:`${p.multi>1?p.multi+' parcelles · ':''}${m2(Math.round(p.A))}`,donnees:site&&site.record?`${site.record.source}, ${fmtDate(site.record.date)}`:`SPW, extraction du ${fmtDate(D.m.ex)}`,
   programme:{n:sc.n,unit:sc.unit,sbp:Math.round(sc.sbp||0),shab:Math.round(sc.shab||0)},resultat:{ca:b.ca,C:b.C,L:b.L,PR:b.PR,marge:b.marge,acq:b.acq}};}
 window.saveSimTo=()=>{const snap=simSnapshot();const keys=snap.parcelles;
  const go=(opId,label)=>{const s=DB.saveSimulation(opId,Object.assign(snap,{label:label||undefined}));toast(`${s.label} enregistrée dans le projet`);siteOp=opId;viewBilan();};
  if(siteOp&&DB.load().operations[siteOp]){const op=DB.load().operations[siteOp];const d=dialog('Enregistrer la simulation',`<p class="small muted">Dans le projet « ${esc(op.nom)} ». Hypothèses, programme et résultats sont figés dans cette version.</p><label for="sL">Nom de la version</label><input id="sL" placeholder="Version ${op.simulations.length+1}">`,`<button value="ok" id="sOk">Enregistrer</button><button type="button" class="ghost" id="sOther">Autre projet</button>`);
-  d.querySelector('#sOk').onclick=()=>go(siteOp,d.querySelector('#sL').value.trim());d.querySelector('#sOther').onclick=()=>{d.close();chooseOp((opId,nn)=>{if(!opId){let o=DB.oppsOfParcelle(keys[0])[0];if(!o)o=DB.createOpportunite({parcelles:keys.map(k=>parcelRecord(P[zoneIdx(k)]))});opId=DB.createOperation({nom:nn||o.nom,opportunites:[o.id]}).id;}go(opId);});};return;}
- chooseOp((opId,nn)=>{if(!opId){let o=DB.oppsOfParcelle(keys[0])[0];if(!o)o=DB.createOpportunite({parcelles:keys.map(k=>parcelRecord(P[zoneIdx(k)]))});opId=DB.createOperation({nom:nn||nomProjet(keys)||o.nom,opportunites:[o.id]}).id;}go(opId);},{title:'Enregistrer dans un projet',nom:nomProjet(keys)});};
+  d.querySelector('#sOk').onclick=()=>go(siteOp,d.querySelector('#sL').value.trim());d.querySelector('#sOther').onclick=()=>{d.close();chooseOp((opId,nn)=>{if(!opId){let o=DB.oppsOfParcelle(keys[0])[0];if(!o)o=DB.createOpportunite({parcelles:keys.map(recOf)});opId=DB.createOperation({nom:nn||o.nom,opportunites:[o.id]}).id;}go(opId);});};return;}
+ chooseOp((opId,nn)=>{if(!opId){let o=DB.oppsOfParcelle(keys[0])[0];if(!o)o=DB.createOpportunite({parcelles:keys.map(recOf)});opId=DB.createOperation({nom:nn||nomProjet(keys)||o.nom,opportunites:[o.id]}).id;}go(opId);},{title:'Enregistrer dans un projet',nom:nomProjet(keys)});};
 window.clearSite=()=>{site=null;siteOp=null;restored=null;viewBilan();};
+/* ---------- recherche par critères (js/prospect-view.js) ---------- */
+function recOf(k){const i=zoneIdx(k);return i>=0?parcelRecord(P[i]):(site&&site.record&&site.record.capakey===k?site.record:(DB.parcelle(k)||{capakey:k,libelle:k}));}
+const APP={esc,ic,head,toast,store,DB,safeUrl,saveFile:(n,b)=>saveFile(n,b),spw,fmt,eur,m2,pct,Calc:window.TerralisCalc,hyp:()=>HYP,
+ hypDemo:()=>!window.TerralisComite||window.TerralisComite.clesDemo(HYP,null,store.get('terralis-hyp-src',{})).length>0,
+ simulate(p){site={k:p.k,keys:[p.k],A:p.A,hab:p.hab,built:p.built,front:p.front,multi:1,label:p.label,record:p.record,rings:[]};siteOp=null;restored=null;if(p.sc)curSc=p.sc;location.hash='bilan';},
+ showOnMap(k){location.hash='carte/wallonie';setTimeout(()=>walSearch(k),60);}};
+let PV=null;
+async function viewCriteres(){PV=PV||await import('./js/prospect-view.js');PV.render($('#critV'),APP);}
 
 /* ---------- Préparer le comité ---------- */
 const ULCAT={autorise:'c1',possible:'c2',derogation:'c3',confirmer:'c4'};
@@ -1260,12 +1270,12 @@ function ratioForm(r){const edit=!!r;r=r||{nom:'',source:'',date:new Date().toIS
   DB.saveRatios({id:edit?r.id:undefined,nom:q('#rN'),source:q('#rS'),date:q('#rD'),note:q('#rNo'),valeurs});viewBib();};}
 
 /* ---------- routeur ---------- */
-const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Pipeline',opp:'Opportunité',operations:'Projets',op:'Projet',analyse:'Analyse rapide',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres',bibliotheque:'Bibliothèque',contacts:'Contacts',taches:'Tâches'};
+const TITLES={criteres:'Recherche par critères',tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Pipeline',opp:'Opportunité',operations:'Projets',op:'Projet',analyse:'Analyse rapide',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres',bibliotheque:'Bibliothèque',contacts:'Contacts',taches:'Tâches'};
 const ALIAS={accueil:'tableau','tableau-de-bord':'tableau',prospection:'carte',parcelle:'analyse',donnees:'parametres'};
 // Adresses du cahier des charges : #pipeline/{id}, #projets/{id}/{onglet}, #parcelles/{capakey}
 function canon(parts){const [h,...r]=parts;if(h==='pipeline')return r.length?['opp',...r]:['opportunites'];if(h==='projets')return r.length?['op',...r]:['operations'];
  if(h==='parcelles'){if(!r.length)return ['opportunites'];const k=r.join('/');const i=zoneIdx(k);if(i>=0){pick(i);anaMode='zone';}else{anaMode='live';liveQ=k;}return ['analyse'];}return parts;}
-const VIEWS={tableau:viewDash,carte:a=>{if(a[0]==='zone'||a[0]==='wallonie')MODE=a[0]==='zone'?'zone':'wal';setMode(MODE);},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet,bibliotheque:viewBib,contacts:viewContacts,taches:viewTaches};
+const VIEWS={criteres:viewCriteres,tableau:viewDash,carte:a=>{if(a[0]==='zone'||a[0]==='wallonie')MODE=a[0]==='zone'?'zone':'wal';setMode(MODE);},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet,bibliotheque:viewBib,contacts:viewContacts,taches:viewTaches};
 const SECTION={opp:'opportunites',op:'operations',simulateur:'simulateur'};
 const NAVK={tableau:'tableau-de-bord',carte:'prospection',opportunites:'pipeline',opp:'pipeline',operations:'projets',op:'projets',simulateur:'bilan'};
 function counts(){const d=DB.load();const a=Object.keys(d.opportunites).length,b=Object.keys(d.operations).length;$('#cntOpp').textContent=a||'';$('#cntOp').textContent=b||'';const late=DB.toutesTaches().filter(t=>!t.fait&&t.echeance&&t.echeance<new Date().toISOString().slice(0,10)).length;const ct=$('#cntTk');if(ct){ct.textContent=late||'';ct.classList.toggle('late',late>0);}}
