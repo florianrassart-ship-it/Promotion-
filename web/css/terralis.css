@@ -430,3 +430,8 @@ dialog[open]{animation:viewIn var(--t-med) var(--ease)}
 button[disabled]{opacity:.45;cursor:not-allowed}
 
 .tenp td:first-child{width:22%}.tenp td:nth-child(2){width:14%}
+.funnel td{padding:5px 4px;border:0}.fbar{display:block;height:8px;border-radius:4px;background:var(--blue-600);opacity:.55;min-width:4px}
+.start{list-style:none;margin:0;padding:0}.start li{padding:5px 0;font-size:var(--fs-sm)}.start li.ok{color:var(--text-2)}
+a.kpi:hover{border-color:var(--blue-600)}.kpi .v.neg{color:var(--rose-700)}
+.todo{list-style:none;margin:0;padding:0}.todo li{padding:7px 0;border-bottom:1px solid var(--line)}.todo li:last-child{border:0}
+.tdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--line)}.tdot.ok{background:var(--sage-700)}.tdot.part{background:#C98A3B}

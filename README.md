@@ -16,7 +16,7 @@ les hypothèses de démonstration sont signalées comme telles.
 | `supabase/migrations/` | Schéma de la base (PostGIS, comptes, opportunités, bilans, réglementation communale). |
 | `scripts/inventaire.mjs` | Inventaire de la réglementation communale des 262 communes wallonnes. |
 | `data/wallonie/` | Résultat de l'inventaire (CSV), mis à jour chaque mois par GitHub Actions. |
-| `tests/` | Tests unitaires (relais, client SPW, bilan, dossiers, comité, API comité simulée), parcours navigateur (`tests/e2e/`), migrations et isolation RLS (`tests/sql/`). |
+| `tests/` | Tests unitaires (relais, client SPW, bilan, dossiers, comité, API comité simulée), parcours navigateur (`tests/e2e/` : parcours, comité, navigation, débordement 1280 à 1920 px), migrations et isolation RLS (`tests/sql/`). |
 | `docs/DEPLOIEMENT.md` | Mise en ligne pas à pas (Cloudflare Pages, Supabase). |
 
 ## Hébergement (gratuit au départ)

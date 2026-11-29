@@ -41,16 +41,16 @@
 
 <div class="app">
 <aside class="sb" id="sb">
-  <a class="sb-logo" href="#tableau"><span class="sb-mark"><svg viewBox="0 0 24 24"><use href="#i-logo"/></svg></span><span class="lbl">Terralis</span></a>
+  <a class="sb-logo" href="#tableau-de-bord"><span class="sb-mark"><svg viewBox="0 0 24 24"><use href="#i-logo"/></svg></span><span class="lbl">Terralis</span></a>
   <nav class="sb-nav" id="nav" aria-label="Navigation principale">
-    <a class="nl" href="#tableau" title="Tableau de bord"><svg class="i"><use href="#i-dash"/></svg><span class="lbl">Tableau de bord</span></a>
-    <a class="nl" href="#carte" title="Prospection cartographique"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Prospection</span></a>
-    <div class="sb-sec">Dossiers</div>
-    <a class="nl" href="#opportunites" title="Opportunités"><svg class="i"><use href="#i-book"/></svg><span class="lbl">Opportunités</span><span class="cnt" id="cntOpp"></span></a>
-    <a class="nl" href="#operations" title="Opérations"><svg class="i"><use href="#i-brief"/></svg><span class="lbl">Opérations</span><span class="cnt" id="cntOp"></span></a>
-    <div class="sb-sec">Analyse</div>
-    <a class="nl" href="#analyse" title="Analyses urbanistiques"><svg class="i"><use href="#i-scan"/></svg><span class="lbl">Analyses</span></a>
-    <a class="nl" href="#bilan" data-also="simulateur" title="Simulateur et bilan"><svg class="i"><use href="#i-chart"/></svg><span class="lbl">Simulateur et bilan</span></a>
+    <a class="nl" href="#tableau-de-bord" title="Tableau de bord"><svg class="i"><use href="#i-dash"/></svg><span class="lbl">Tableau de bord</span></a>
+    <div class="sb-sec">Trouver</div>
+    <a class="nl" href="#prospection" title="Prospection cartographique"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Prospection</span></a>
+    <a class="nl" href="#analyse" title="Analyse rapide d'une parcelle"><svg class="i"><use href="#i-scan"/></svg><span class="lbl">Analyse rapide</span></a>
+    <a class="nl" href="#bilan" title="Simulateur et bilan"><svg class="i"><use href="#i-chart"/></svg><span class="lbl">Simulateur et bilan</span></a>
+    <div class="sb-sec">Suivre</div>
+    <a class="nl" href="#pipeline" title="Pipeline des opportunités"><svg class="i"><use href="#i-book"/></svg><span class="lbl">Pipeline</span><span class="cnt" id="cntOpp"></span></a>
+    <a class="nl" href="#projets" title="Projets"><svg class="i"><use href="#i-brief"/></svg><span class="lbl">Projets</span><span class="cnt" id="cntOp"></span></a>
   </nav>
   <div class="sb-foot">
     <a class="nl" href="#parametres" title="Paramètres"><svg class="i"><use href="#i-set"/></svg><span class="lbl">Paramètres</span></a>
@@ -68,7 +68,6 @@
       <kbd>/</kbd>
     </form>
     <span class="saveind" id="saveInd" title="Sauvegarde automatique dans ce navigateur"></span>
-    <span class="selchip" id="selChip"></span>
   </header>
 
   <section data-view="tableau"><div class="page" id="dashV"></div></section>
@@ -336,7 +335,7 @@ function initMap(){
 /* ---------- vues communes ---------- */
 function head(title,sub,actions=''){return `<div class="page-h"><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${actions?`<div class="row">${actions}</div>`:''}</div>`;}
 function needSel(el,title,what){if(sel!=null)return false;el.innerHTML=head(title)+`<div class="card empty">${ic('pin')}<h3>Aucune parcelle sélectionnée</h3><p>Choisissez une parcelle sur la carte pour ${what}.</p><a class="btn" href="#carte">Ouvrir la carte</a></div>`;return true;}
-function chip(){const p=P[sel];$('#selChip').innerHTML=p?`${ic('pin')}<b>${esc(ref(p.k))}</b>${m2(p.A)}`:'';}
+function chip(){const c=$('#selChip');if(!c)return;const p=P[sel];c.innerHTML=p?`${ic('pin')}<b>${esc(ref(p.k))}</b>${m2(p.A)}`:'';}
 
 /* ---------- tableau de bord ---------- */
 const MODS=[['Carte de prospection','st-ok','Opérationnel (zone test)','Parcelles, bâtiments, plan de secteur, aléa, lotissements, SOL, centralités ; filtres et score.'],
@@ -345,14 +344,35 @@ const MODS=[['Carte de prospection','st-ok','Opérationnel (zone test)','Parcell
  ['Simulateur et bilan promoteur','st-calc','Calculs justes, hypothèses démo','Quatre scénarios, quatre méthodes de prix maximum, sensibilité en direct.'],
  ['Inventaire réglementaire communal','st-ok','262 communes','2 382 documents communaux et 52 218 permis d\'urbanisation inventoriés, mise à jour mensuelle.'],
  ['Prescriptions communales chiffrées','st-check','En préparation','Gabarits et densités : lecture des documents, extraction citée, puis validation humaine.'],
- ['Photo aérienne et fond de plan','st-todo','À venir','Orthophotos SPW, servies par le relais en ligne.'],
+ ['Photo aérienne et fond de plan','st-ok','Opérationnel (en direct)','Orthophotos les plus récentes et fond de plan du SPW, chargés directement depuis le Géoportail ; message si le service ne répond pas.'],
  ['Marché immobilier','st-check','Source externe nécessaire','Statistiques SPF Finances et Statbel par commune ; transactions individuelles non publiques.'],
  ['Environnement du terrain','st-todo','À venir','Hauteurs voisines (LiDAR), arrêts TEC, commerces et équipements.']];
+function dashTop(){const d=DB.load(),today=new Date().toISOString().slice(0,10),in7=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+ const ops=Object.values(d.operations),opps=Object.values(d.opportunites);const actifs=ops.filter(o=>!['cloture','abandonne'].includes(o.etape||'etude'));
+ const items=[];
+ for(const op of actifs){for(const t of op.taches)if(!t.fait&&t.echeance&&t.echeance<=today)items.push({d:t.echeance,t:t.titre,o:op,k:'Tâche',href:`#projets/${op.id}/planning`});
+  op.phases.forEach((ph,i)=>{if(ph.statut!=='terminee'&&ph.echeance&&ph.echeance<=today)items.push({d:ph.echeance,t:'Phase : '+DB.PHASES[i].t,o:op,k:'Phase',href:`#projets/${op.id}/apercu`});});
+  if(op.dateComite&&op.dateComite>=today&&op.dateComite<=in7)items.push({d:op.dateComite,t:'Comité visé',o:op,k:'Comité',href:`#projets/${op.id}/presentation`});}
+ items.sort((a,b)=>a.d.localeCompare(b.d));
+ const late=actifs.reduce((n,op)=>n+op.taches.filter(t=>!t.fait&&t.echeance&&t.echeance<today).length,0);
+ const ech7=actifs.reduce((n,op)=>n+op.taches.filter(t=>!t.fait&&t.echeance&&t.echeance>=today&&t.echeance<=in7).length,0);
+ const nCom=[...ops,...opps].reduce((n,o)=>n+((o.comites||[]).length),0);
+ const cards=[['book','Opportunités actives',opps.filter(o=>!['abandonnee','convertie'].includes(o.statut)).length,`${opps.length} au total`,'#pipeline'],['brief','Projets actifs',actifs.length,`${ops.length} au total`,'#projets'],['doc','Tâches en retard',late,'échéance dépassée',''],['chart','Échéances à 7 jours',ech7,'tâches ouvertes',''],['scan','Versions de comité',nCom,'enregistrées','']];
+ const fun=[...DB.OPP_STATUTS.map(([k,l])=>[l,opps.filter(o=>o.statut===k).length,'Pipeline']),...DB.ETAPES.map(([k,l])=>[l,ops.filter(o=>(o.etape||'etude')===k).length,'Projets'])];const fmx=Math.max(1,...fun.map(f=>f[1]));
+ const hypPerso=Object.keys(H0).some(k=>HYP[k]!==H0[k]);
+ const start=[['Renseigner vos ratios de coûts et de prix',hypPerso,'#parametres'],['Indiquer le nom de votre société',!!DB.profil().societe,'#parametres'],['Enregistrer une première opportunité',opps.length>0,'#prospection'],['Créer un premier projet',ops.length>0,'#projets'],['Enregistrer une simulation dans un projet',ops.some(o=>o.simulations.length),'#bilan'],['Préparer une présentation de comité',nCom>0,'#projets']];
+ const nDone=start.filter(x=>x[1]).length;
+ return `<div class="kpis">${cards.map(([i,l,v,dd,h])=>`<${h?`a href="${h}"`:'div'} class="kpi"${h?' style="text-decoration:none"':''}><div class="l">${ic(i)}${l}</div><div class="v${l==='Tâches en retard'&&v?' neg':''}">${v}</div><div class="d">${dd}</div></${h?'a':'div'}>`).join('')}</div>
+ <div class="grid3" style="margin-top:16px">
+  <div class="card"><div class="card-h"><h3>À faire aujourd'hui</h3><span class="small faint">${items.length} élément(s)</span></div>${items.length?`<ul class="todo">${items.slice(0,8).map(x=>`<li><a href="${x.href}">${esc(x.t)}</a> <span class="badge ${x.d<today?'st-bad':'st-check'}">${x.d<today?'En retard':x.d===today?'Aujourd\'hui':dt(x.d)}</span><div class="xs faint">${esc(x.o.nom)}</div></li>`).join('')}</ul>`:'<p class="small muted" style="margin:0">Rien d\'échu. Les tâches, phases et comités datés de vos projets s\'affichent ici.</p>'}</div>
+  <div class="card"><div class="card-h"><h3>Entonnoir</h3><a class="small" href="#pipeline">Pipeline</a></div>${opps.length+ops.length?`<table class="funnel">${fun.filter(f=>f[1]).map(([l,n,g])=>`<tr><td class="small">${esc(l)} <span class="xs faint">${g}</span></td><td style="width:45%"><span class="fbar" style="width:${(n/fmx*100).toFixed(0)}%"></span></td><td class="n">${n}</td></tr>`).join('')}</table>`:'<p class="small muted" style="margin:0">Aucune opportunité ni aucun projet pour le moment.</p>'}</div>
+  ${nDone<start.length?`<div class="card"><div class="card-h"><h3>Pour démarrer</h3><span class="small faint">${nDone} / ${start.length}</span></div><ul class="start">${start.map(([l,ok,h])=>`<li class="${ok?'ok':''}">${ok?'✓':'○'} ${ok?esc(l):`<a href="${h}">${esc(l)}</a>`}</li>`).join('')}</ul></div>`:''}
+ </div>`;}
 function viewDash(){
  const hab=P.filter(p=>p.hab>=.5),free=P.filter(p=>p.hab>=.5&&p.A>=1000&&p.bratio<.1);
  const top=[...P].sort((a,b)=>b.score-a.score).slice(0,8);
  $('#dashV').innerHTML=head('Tableau de bord',`Zone test Jambes-Erpent (Namur) · ${P.length} parcelles réelles · SPW, extraction du ${fmtDate(D.m.ex)}`,`<a class="btn ghost" href="#analyse">${ic('scan')}Analyser une parcelle</a><a class="btn" href="#carte">${ic('map')}Ouvrir la carte</a>`)+
- `<div class="kpis">${[['area','Zone d\'habitat',fmt(hab.reduce((t,p)=>t+p.A*p.hab,0)/10000,1)+' ha',`${hab.length} parcelles`],['home','Terrains nus ≥ 1 000 m²',free.length,'moins de 10 % bâtis'],['doc','En permis d\'urbanisation',P.filter(p=>p.lot.length).length,'prescriptions à lire'],['drop','Aléa moyen ou élevé',P.filter(p=>p.aleaE+p.aleaM>0).length,'parcelles touchées'],['book','Opportunités',Object.keys(DB.load().opportunites).length,`${Object.keys(DB.load().operations).length} opération(s)`]].map(([i,l,v,d])=>`<div class="kpi"><div class="l">${ic(i)}${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')}</div>
+ dashTop()+`<p class="eyebrow" style="margin:24px 0 8px">Zone test Jambes-Erpent</p><div class="kpis">${[['area','Zone d\'habitat',fmt(hab.reduce((t,p)=>t+p.A*p.hab,0)/10000,1)+' ha',`${hab.length} parcelles`],['home','Terrains nus ≥ 1 000 m²',free.length,'moins de 10 % bâtis'],['doc','En permis d\'urbanisation',P.filter(p=>p.lot.length).length,'prescriptions à lire'],['drop','Aléa moyen ou élevé',P.filter(p=>p.aleaE+p.aleaM>0).length,'parcelles touchées'],['book','Opportunités',Object.keys(DB.load().opportunites).length,`${Object.keys(DB.load().operations).length} projet(s)`]].map(([i,l,v,d])=>`<div class="kpi"><div class="l">${ic(i)}${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')}</div>
  <div class="split" style="margin-top:16px">
   <div class="card flush"><div class="card-h"><div><h3>Parcelles à fort potentiel</h3><p class="small faint" style="margin:2px 0 0">Classées par score de prospection, détail dans chaque fiche</p></div><a class="small" href="#carte">Tout voir</a></div>
    <div class="scroll" style="margin-top:8px"><table class="stack" id="topTable"><thead><tr><th>Parcelle</th><th class="n">Surface</th><th class="n">Bâti</th><th>Zone</th><th>Score</th></tr></thead><tbody>${top.map(p=>`<tr class="click" data-i="${p.i}"><td><b style="font-weight:500;color:var(--navy)">${esc(ref(p.k))}</b><div class="xs faint">${esc(p.adr[0]||'Sans adresse')}</div></td><td class="n">${m2(p.A)}</td><td class="n">${pct(p.bratio)}</td><td>${esc(ZN_S[p.main])}</td><td>${scoreBar(p.score)}</td></tr>`).join('')}</tbody></table></div></div>
@@ -360,8 +380,8 @@ function viewDash(){
    <div class="card"><div class="card-h"><h3>Couverture Wallonie</h3><span class="badge st-ok">À jour</span></div>
     <div class="kpis" style="grid-template-columns:repeat(3,1fr);gap:8px">${[[WAL.communes,'communes'],[fmt(WAL.docs),'documents communaux'],[fmt(WAL.lots),'permis d\'urbanisation']].map(([v,l])=>`<div><div class="big" style="font-size:22px">${v}</div><div class="xs muted">${l}</div></div>`).join('')}</div>
     <p class="xs faint" style="margin:12px 0 0">Inventaire des couches publiques du SPW au ${WAL.date}, actualisé chaque mois.</p></div>
-   <div class="card"><div class="card-h"><h3>Opérations en cours</h3><a class="small" href="#operations">Tout voir</a></div>
-    ${(()=>{const ops=Object.values(DB.load().operations).sort((a,b)=>b.maj.localeCompare(a.maj)).slice(0,5);return ops.length?`<table>${ops.map(op=>{const pr=DB.progress(op);return `<tr class="click" onclick="location.hash='op/${op.id}'"><td><b style="font-weight:500;color:var(--navy)">${esc(op.nom)}</b></td><td class="n">${bar(pr.pct,60)} <span class="xs faint">${Math.round(pr.pct*100)} %</span></td></tr>`;}).join('')}</table>`:`<p class="small muted" style="margin:0">Aucune opération. Enregistrez une parcelle comme opportunité, puis créez une opération.</p>`;})()}</div>
+   <div class="card"><div class="card-h"><h3>Projets en cours</h3><a class="small" href="#projets">Tout voir</a></div>
+    ${(()=>{const ops=Object.values(DB.load().operations).sort((a,b)=>b.maj.localeCompare(a.maj)).slice(0,5);return ops.length?`<table>${ops.map(op=>{const pr=DB.progress(op);return `<tr class="click" onclick="location.hash='op/${op.id}'"><td><b style="font-weight:500;color:var(--navy)">${esc(op.nom)}</b><div class="xs faint">${esc((DB.ETAPES.find(e=>e[0]===(op.etape||'etude'))||[])[1]||'')}</div></td><td class="n">${bar(pr.pct,60)} <span class="xs faint">${Math.round(pr.pct*100)} %</span></td></tr>`;}).join('')}</table>`:`<p class="small muted" style="margin:0">Aucune opération. Enregistrez une parcelle comme opportunité, puis créez une opération.</p>`;})()}</div>
   </div>
  </div>
  <div class="card flush" style="margin-top:16px"><div class="card-h"><h3>État des modules</h3><a class="small" href="#parametres">Sources et paramètres</a></div><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Module</th><th>Statut</th><th>Détail</th></tr></thead><tbody>${MODS.map(([t,c,st,d])=>`<tr><td style="font-weight:500;color:var(--navy)">${t}</td><td><span class="badge ${c}">${st}</span></td><td class="muted">${d}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -590,7 +610,7 @@ function viewOpps(){
  let L=all.filter(o=>(!oppF.statut||o.statut===oppF.statut)&&(!oppF.commune||o.commune===oppF.commune)&&(!oppF.min||o.surface>=+oppF.min)&&(!oppF.q||(o.nom+' '+o.responsable+' '+o.parcelles.join(' ')).toLowerCase().includes(oppF.q.toLowerCase())));
  L.sort((a,b)=>oppF.tri==='surface'?b.surface-a.surface:oppF.tri==='nom'?a.nom.localeCompare(b.nom):b.maj.localeCompare(a.maj));
  const cnt=k=>all.filter(o=>o.statut===k).length;
- el.innerHTML=head('Opportunités','Terrains repérés et étudiés. Une opportunité peut regrouper plusieurs parcelles.',`<div class="seg" id="oppSeg"><button data-v="table" class="${oppView==='table'?'on':''}">Tableau</button><button data-v="kanban" class="${oppView==='kanban'?'on':''}">Kanban</button></div><a class="btn" href="#carte">${ic('map')}Prospecter</a>`)+
+ el.innerHTML=head('Pipeline','Opportunités foncières repérées et étudiées. Une opportunité peut regrouper plusieurs parcelles.',`<div class="seg" id="oppSeg"><button data-v="table" class="${oppView==='table'?'on':''}">Tableau</button><button data-v="kanban" class="${oppView==='kanban'?'on':''}">Kanban</button></div><a class="btn" href="#carte">${ic('map')}Prospecter</a>`)+
  `<div class="kpis" style="margin-bottom:16px">${[['Toutes',all.length,''],...DB.OPP_STATUTS.map(([k,l])=>[l,cnt(k),k])].map(([l,v,k])=>`<button class="kpi kpi-btn ${oppF.statut===k?'on':''}" data-st="${k}"><div class="l">${l}</div><div class="v" style="font-size:22px">${v}</div></button>`).join('')}</div>
  <div class="card" style="margin-bottom:16px;padding:12px 16px"><div class="filters"><div style="position:relative;flex:2"><svg class="i" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--mute)"><use href="#i-search"/></svg><input id="ofQ" style="padding-left:34px" placeholder="Nom, parcelle, responsable" value="${esc(oppF.q)}"></div>
   <select id="ofC"><option value="">Toutes les communes</option>${communes.map(c=>`<option ${c===oppF.commune?'selected':''}>${esc(c)}</option>`).join('')}</select>
@@ -650,7 +670,7 @@ function hist(h,max=12){return h&&h.length?`<ul class="tl">${h.slice(0,max).map(
 /* ---------- Opérations ---------- */
 function viewOps(){
  const ops=Object.values(DB.load().operations).sort((a,b)=>b.maj.localeCompare(a.maj));const el=$('#opsV');
- el.innerHTML=head('Opérations','Projets immobiliers suivis du repérage à l\'acquisition, puis au pré-développement.',`<button id="opNew">${ic('plus')}Nouvelle opération</button>`)+
+ el.innerHTML=head('Projets','Projets immobiliers suivis de l\'étude à l\'acte, puis au pré-développement.',`<button id="opNew" title="Raccourci : N">${ic('plus')}Nouveau projet</button>`)+
  (ops.length?`<div class="grid3">${ops.map(op=>{const pr=DB.progress(op);const cur=op.phases.find(p=>p.statut==='en_cours')||op.phases.find(p=>p.statut!=='terminee');const ks=DB.operationParcelles(op.id);const surf=ks.reduce((t,k)=>t+((DB.parcelle(k)||{}).surface||0),0);
   return `<a class="card opcard" href="#op/${op.id}"><div class="card-h"><h3>${esc(op.nom)}</h3><span class="small faint">${Math.round(pr.pct*100)} %</span></div>${bar(pr.pct,'100%')}
   <p class="small muted" style="margin:12px 0 4px">Phase : <b style="color:var(--navy);font-weight:500">${cur?esc(DB.phaseTitle(cur.k)):'Terminée'}</b></p>
@@ -677,6 +697,15 @@ const OPTABS=[['apercu','Vue d\'ensemble'],['site','Site et parcelles'],['urbani
 const OPTAB_ALIAS={foncier:'site',territoire:'marche',concurrence:'marche',faisabilite:'bilan',acquisition:'negociation',documents:'planning',historique:'journal'};
 const PH_ST=[['a_venir','À venir'],['en_cours','En cours'],['bloquee','Bloquée'],['terminee','Terminée']];
 function todo(what,why){return `<div class="card empty">${ic('doc')}<h3>${what}</h3><p>${why}</p><span class="badge st-todo">À développer</span></div>`;}
+// Pastilles de complétude (cahier § 13) : vert = renseigné, orange = partiel ou à confirmer, gris = vide
+function tabDot(op,k,ks){const n=op.negociation||{};const demo=sim=>sim&&window.TerralisComite&&window.TerralisComite.clesDemo(sim.hypotheses||{},sim.scenario).length>0;
+ switch(k){case 'site':return ks.length?['ok','Parcelles renseignées']:['vide','Aucune parcelle'];
+  case 'urbanisme':return ks.length?(ks.every(x=>zoneIdx(x)>=0||(DB.parcelle(x)||{}).constats)?['part','Données régionales : à confirmer par la commune']:['vide','Analyse manquante']):['vide','Aucune parcelle'];
+  case 'marche':return ['vide','Module non connecté'];
+  case 'bilan':return op.simulations.length?(demo(op.simulations[0])?['part','Dernière simulation sur hypothèses de démonstration']:['ok','Simulation enregistrée']):['vide','Aucune simulation'];
+  case 'negociation':return n.prixDemande||n.evenements&&n.evenements.length?['ok','Négociation suivie']:['vide','Rien de saisi'];
+  case 'planning':return op.taches.length||op.documents.length?['ok','Tâches ou documents']:['vide','Aucune tâche ni document'];
+  case 'presentation':return (op.comites||[]).length?['ok','Version de comité enregistrée']:['vide','Aucune version'];}return null;}
 function viewOp(id,tab='apercu'){tab=OPTAB_ALIAS[tab]||tab;
  const op=DB.load().operations[id];const el=$('#opsV');
  if(!op){el.innerHTML=head('Opération')+`<div class="card empty"><p>Cette opération n'existe plus.</p><a class="btn" href="#operations">Retour</a></div>`;return;}
@@ -684,7 +713,7 @@ function viewOp(id,tab='apercu'){tab=OPTAB_ALIAS[tab]||tab;
  el.innerHTML=`<p class="small"><a href="#operations">← Opérations</a></p><div class="page-h"><div style="flex:1"><input class="title-in" id="opNom" value="${esc(op.nom)}" aria-label="Nom de l'opération">
   <p>${ks.length} parcelle(s) · ${m2(surf)} · avancement ${Math.round(pr.pct*100)} % (${pr.done}/${pr.tot} éléments accomplis)${op.dateComite?` · comité visé le ${dt(op.dateComite)}`:''}${op.etape==='abandonne'&&op.motifAbandon?` · abandonné : ${esc(op.motifAbandon)}`:''}</p></div>
   <label class="small" style="display:flex;align-items:center;gap:8px">Étape <select id="opEt" style="width:auto">${DB.ETAPES.map(([k,l])=>`<option value="${k}" ${k===(op.etape||'etude')?'selected':''}>${l}</option>`).join('')}</select></label>${bar(pr.pct,180)}</div>
- <div class="optabs" id="opTabs">${OPTABS.map(([k,l])=>`<a href="#op/${id}/${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}</div><div id="opBody"></div>`;
+ <div class="optabs" id="opTabs">${OPTABS.map(([k,l])=>{const c=tabDot(op,k,ks);return `<a href="#projets/${id}/${k}" class="${k===tab?'on':''}">${c?`<i class="tdot ${c[0]}" title="${esc(c[1])}"></i>`:''}${l}</a>`;}).join('')}</div><div id="opBody"></div>`;
  $('#opNom').onchange=e=>DB.updateOperation(id,{nom:e.target.value.trim()||op.nom},'nom');
  $('#opEt').onchange=e=>{const v=e.target.value,lab=DB.ETAPES.find(x=>x[0]===v)[1];
   if(v!=='abandonne'){DB.updateOperation(id,{etape:v,motifAbandon:''},'étape : '+lab);viewOp(id,tab);return;}
@@ -901,13 +930,16 @@ function viewSet(){
 }
 
 /* ---------- routeur ---------- */
-const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Opportunités',opp:'Opportunité',operations:'Opérations',op:'Dossier d\'opération',analyse:'Analyses urbanistiques',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres'};
-const ALIAS={accueil:'tableau',parcelle:'analyse',parcelles:'opportunites',donnees:'parametres'};
+const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Pipeline',opp:'Opportunité',operations:'Projets',op:'Projet',analyse:'Analyse rapide',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres'};
+const ALIAS={accueil:'tableau','tableau-de-bord':'tableau',prospection:'carte',parcelle:'analyse',donnees:'parametres'};
+// Adresses du cahier des charges : #pipeline/{id}, #projets/{id}/{onglet}, #parcelles/{capakey}
+function canon(parts){const [h,...r]=parts;if(h==='pipeline')return r.length?['opp',...r]:['opportunites'];if(h==='projets')return r.length?['op',...r]:['operations'];
+ if(h==='parcelles'){if(!r.length)return ['opportunites'];const k=r.join('/');const i=zoneIdx(k);if(i>=0){pick(i);anaMode='zone';}else{anaMode='live';liveQ=k;}return ['analyse'];}return parts;}
 const VIEWS={tableau:viewDash,carte:()=>{refreshMap();quick();},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet};
 const SECTION={opp:'opportunites',op:'operations',simulateur:'simulateur'};
-const NAVK={opp:'opportunites',op:'operations',simulateur:'bilan'};
+const NAVK={tableau:'tableau-de-bord',carte:'prospection',opportunites:'pipeline',opp:'pipeline',operations:'projets',op:'projets',simulateur:'bilan'};
 function counts(){const d=DB.load();const a=Object.keys(d.opportunites).length,b=Object.keys(d.operations).length;$('#cntOpp').textContent=a||'';$('#cntOp').textContent=b||'';}
-function route(){const parts=(location.hash||'#tableau').slice(1).split('/').map(decodeURIComponent);let v=ALIAS[parts[0]]||parts[0];const name=VIEWS[v]?v:'tableau';const sec=SECTION[name]||name;
+function route(){const parts=canon((location.hash||'#tableau').slice(1).split('/').map(decodeURIComponent));let v=ALIAS[parts[0]]||parts[0];const name=VIEWS[v]?v:'tableau';const sec=SECTION[name]||name;
  document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===sec));
  document.querySelectorAll('.sb a.nl').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+(NAVK[name]||name)));
  $('#crumbs').innerHTML=`Terralis <span>/</span> <b>${TITLES[name]}</b>`;document.title=`${TITLES[name]} · Terralis`;
@@ -917,7 +949,10 @@ $('#gs').onsubmit=e=>{e.preventDefault();const v=$('#gq').value.trim();if(!v)ret
  const hit=P.find(p=>p.k.toLowerCase()===lv||ref(p.k).toLowerCase()===lv||p.adr.some(a=>a.toLowerCase()===lv));
  if(hit){pick(hit.i);anaMode='zone';}else{anaMode='live';liveQ=v;}
  $('#gq').value='';$('#gq').blur();if(location.hash==='#analyse')viewAna();else location.hash='analyse';};
-addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('#gq').focus();}if(e.key==='Escape'){document.querySelectorAll('.m-pop.open').forEach(p=>p.classList.remove('open'));$('#sb').classList.remove('open');}});
+addEventListener('keydown',e=>{const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||document.activeElement.isContentEditable;if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='/'&&!typing){e.preventDefault();$('#gq').focus();}
+ if((e.key==='n'||e.key==='N')&&!typing&&!document.querySelector('dialog[open]')){e.preventDefault();opNewForm();}
+ if(e.key==='Escape'){if(document.activeElement===$('#gq'))$('#gq').blur();document.querySelectorAll('.m-pop.open').forEach(p=>p.classList.remove('open'));$('#sb').classList.remove('open');}});
 $('#menuBtn').onclick=()=>$('#sb').classList.toggle('open');
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;build();const sk=store.get('terralis-sel',null);const si=P.findIndex(p=>p.k===sk);sel=si>=0?si:[...P].sort((a,b)=>b.score-a.score)[0].i;chip();try{const n=DB.migrateLegacy(store.get('solum-opps',null),k=>{const i=zoneIdx(k);return i>=0?parcelRecord(P[i]):null;});if(n)toast(n+' ancienne(s) parcelle(s) reprise(s) en opportunités');}catch(e){}saveIndicator();initMap();setTab('sel');addEventListener('hashchange',route);route();})
  .catch(e=>{document.querySelector('.main').insertAdjacentHTML('beforeend',`<div class="page"><div class="alert bad">Impossible de charger les données de la zone test.</div></div>`);});
