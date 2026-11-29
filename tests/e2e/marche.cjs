@@ -72,6 +72,14 @@ const U = 'http://localhost:8773/', step = t => console.log('✓ ' + t);
   assert.ok(!txt.includes('Espèces Exotiques'), 'avis hors urbanisme écarté');
   assert.ok(!txt.includes('1975'), 'lotissement ancien écarté');
   assert.ok((await p.locator('#opBody .src').count()) >= 10, 'sources citées');
+  assert.equal(await p.locator('[data-graph]').count(), 5, 'cinq graphiques démographiques');
+  const mc = await p.evaluate(id => window.TerralisDB.load().operations[id].marche, ids.op);
+  assert.deepEqual(mc.blocs.map(b => b.id), ['demographie', 'prix', 'concurrence']);
+  assert.ok(mc.blocs[0].graphiques.length === 5 && mc.blocs[0].graphiques.every(g => g.source && g.source.libelle && g.categories.length));
+  const nh = await p.evaluate(id => window.TerralisDB.load().operations[id].historique?.length ?? null, ids.op);
+  await p.evaluate(() => location.reload()); await p.waitForSelector('[data-graph]', { timeout: 10000 }); await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(id => window.TerralisDB.load().operations[id].historique?.length ?? null, ids.op), nh, 'pas de nouvelle entrée d\'historique si rien ne change');
+  step('graphiques démographiques affichés et instantané sourcé enregistré pour le comité');
   if (process.argv[2]) await p.screenshot({ path: process.argv[2], fullPage: true });
   // second rayon réglable
   await p.fill('#mkR2', '15'); await p.dispatchEvent('#mkR2', 'change'); await p.waitForSelector('text=Communes à 15 km');

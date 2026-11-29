@@ -74,3 +74,24 @@ const wp = M.communePrixWalstat('92094', [{ periode: '2023', prix_median_des_app
 assert.deepEqual(wp.prix, [[2023, 'Y', 'appartements', 412, 190000, 230000, 280000]]); assert.ok(wp.repli); assert.deepEqual(wp.secteurs, []);
 assert.equal(M.resumePrix(wp.prix).appartements.annuel.p50, 230000);
 console.log('✓ repli IWEPS WalStat : population par âge, province, prix médians au même format');
+
+// graphiques et bloc pour le comité
+{
+  const E = { rayon2: 10, an: 2026, an0: 2016, ages: M.AGES_WS, men: { an: 2025 }, typ: { an: 2024 }, rev: { an: 2023 }, echelles: [
+    { lib: 'Namur', k: 'commune', ins: ['92094'], pop: { total: 1000, evol: 0.2, ages: { '0-17': 200, '18-24': 100, '25-49': 350, '50-64': 200, '65+': 150 } }, men: { menages: 500, personnes: 1000 }, typ: { isoles: 40, enfants: 30 }, rev: { officiel: 24000 } },
+    { lib: 'Communes à 5 km', ins: ['92094', '92035'], pop: { total: 1400, evol: null, ages: { '0-17': 300, '18-24': 100, '25-49': 500, '50-64': 300, '65+': 200 } }, men: {}, typ: {}, rev: { min: 24000, max: 30000 } }] };
+  const snap = M.instantane(E, {}, { commune: 'Namur', ins: '92094' }, [{ titre: 'IWEPS WalStat (Statbel), population par classes d\'âges', url: 'u', periode: '1er janvier 2026' }, { titre: 'IWEPS WalStat, ménages privés et collectifs', url: 'm' }, { titre: 'IWEPS WalStat, types de ménages', url: 't' }, { titre: 'IWEPS WalStat (Statbel), revenus nets imposables', url: 'r' }]);
+  assert.equal(snap.echelles[0].ages['0-17'], 20); assert.equal(snap.echelles[0].taille, 2); assert.equal(snap.echelles[1].taille, null);
+  const G = M.graphiquesDemo(snap);
+  assert.deepEqual(G.map(g => g.id), ['ages', 'evol', 'menages', 'taille', 'revenus']);
+  assert.deepEqual(G[4].series[0].valeurs, [24000, [24000, 30000]], 'zone : écart entre communes, pas de moyenne inventée');
+  assert.ok(M.svgBarres(G[0]).startsWith('<svg'));
+  const C = M.pourComite({ snap, prix: { lignes: [{ type: 'appartements', lib: 'Appartements', annee: 2023, n: 8, p25: 1, p50: 230000, p75: 3, faible: true }], source: { titre: 'IWEPS prix', url: 'p' } }, peb: { par: { 2024: { Appartement: 10 } }, source: { titre: 'PEB', url: 'x' } }, loc: { commune: 'Namur', ins: '92094' }, date: '2026-11-29' });
+  const D = C.blocs.find(b => b.id === 'demographie');
+  assert.equal(D.faits.find(f => f.cle === 'population').valeur, 1000); assert.ok(D.faits.every(f => f.source && f.source.libelle));
+  assert.equal(D.graphiques.find(g => g.id === 'revenus').series[0].valeurs[1], null); assert.ok(/24 000 € à 30 000 €/.test(D.graphiques.find(g => g.id === 'revenus').note.replace(/\s/g, ' ')));
+  assert.ok(C.blocs.find(b => b.id === 'prix').faits[0].libelle.includes('échantillon faible'));
+  assert.equal(C.blocs.find(b => b.id === 'concurrence').faits[0].valeur, 10);
+  assert.equal(M.pourComite({ snap: null, ech: 'HTTP 500', loc: { commune: 'X' } }).blocs[0].indisponible, 'HTTP 500');
+  console.log('✓ graphiques démographiques et bloc « comité » sourcé (op.marche)');
+}
