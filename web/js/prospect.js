@@ -41,7 +41,7 @@ export const ZONES_LOGEMENT = ['H01', 'H02'];
 
 export const DEFAUTS = {
   ins: '', zones: ['H01', 'H02'], partZone: 50, surfMin: 1000, surfMax: 20000, batiMax: 15,
-  exclAleaE: true, exclAleaM: false, exclBdes: false, exclLot: false, facadeMin: 0, maxDetail: 150,
+  exclAleaE: true, exclAleaM: false, exclBdes: false, exclLot: false, facadeMin: 0, maxDetail: 150, densMax: 35,
   programmes: ['A', 'B', 'C', 'D'],
 };
 
@@ -122,15 +122,38 @@ export function samplePoints(rings, n = 120) {
   }
   return pts;
 }
-// Prépare des polygones (avec boîte englobante) pour les tests rapides.
-export const prep = (features, attr = f => f.attributes || {}) => features.filter(f => f.geometry && f.geometry.rings).map(f => ({ rings: f.geometry.rings, b: bbox(f.geometry.rings), a: attr(f) }));
+// Prépare des polygones (boîte englobante + index des arêtes par bandes horizontales) pour des
+// tests point-dans-polygone rapides, même sur les grandes zones du plan de secteur (milliers de sommets).
+export function prepOne(rings, a = {}) {
+  const b = bbox(rings); let n = 0; for (const r of rings) n += r.length;
+  const o = { rings, b, a };
+  if (n > 64) {
+    const B = Math.min(512, Math.ceil(n / 8)), h = (b[3] - b[1]) / B || 1, bands = Array.from({ length: B }, () => []);
+    for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi === yj) continue;
+      const lo = Math.max(0, Math.floor((Math.min(yi, yj) - b[1]) / h)), hi = Math.min(B - 1, Math.floor((Math.max(yi, yj) - b[1]) / h));
+      for (let k = lo; k <= hi; k++) bands[k].push(xi, yi, xj, yj);
+    }
+    o.bands = bands; o.h = h;
+  }
+  return o;
+}
+export const prep = (features, attr = f => f.attributes || {}) => features.filter(f => f.geometry && f.geometry.rings).map(f => prepOne(f.geometry.rings, attr(f)));
+export function inPrep(x, y, p) {
+  if (!inBox(x, y, p.b)) return false;
+  if (!p.bands) return inPoly(x, y, p.rings);
+  const e = p.bands[Math.min(p.bands.length - 1, Math.floor((y - p.b[1]) / p.h))]; let c = false;
+  for (let i = 0; i < e.length; i += 4) { const xi = e[i], yi = e[i + 1], xj = e[i + 2], yj = e[i + 3]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; }
+  return c;
+}
 // Part des points tombant dans au moins un polygone (option : filtre sur les attributs).
 export function share(pts, polys, keep = () => true) {
   if (!pts.length) return 0; let k = 0;
   const ps = polys.filter(p => keep(p.a));
-  for (const [x, y] of pts) if (ps.some(p => inBox(x, y, p.b) && inPoly(x, y, p.rings))) k++;
+  for (const [x, y] of pts) if (ps.some(p => inPrep(x, y, p))) k++;
   return k / pts.length;
 }
+const touches = (p, polys) => polys.filter(z => overlap(z.b, p.b) && p.pts.some(([x, y]) => inPrep(x, y, z)));
 
 // Index spatial simple (grille de 100 m) pour retrouver les parcelles voisines.
 export function gridIndex(items, cell = 100) {
@@ -177,18 +200,28 @@ export function score(c) {
 export const potentiel = s => s >= 70 ? 'Fort' : s >= 50 ? 'Moyen' : 'Faible';
 
 // Recommandation : le programme qui dégage le prix de terrain le plus élevé avec les hypothèses
-// en cours (méthode marge sur chiffre d'affaires), parmi les programmes autorisés par l'utilisateur.
-export function recommande(c, Calc, H, programmes = ['A', 'B', 'C', 'D']) {
+// en cours (méthode marge sur chiffre d'affaires), parmi les programmes cochés par l'utilisateur et
+// sous la densité maximale qu'il a fixée. Un immeuble trop dense est ramené à cette densité en
+// réduisant son emprise (même nombre de niveaux), et c'est indiqué.
+export function recommande(c, Calc, H, programmes = ['A', 'B', 'C', 'D'], densMax = null) {
   if (!(c.hab > 0)) return { ok: false, motif: 'Aucune part en zone d\'habitat : pas de programme de logement calculé.' };
   const p = { A: c.A, hab: c.hab, built: c.built || 0, front: c.front || 0 };
-  const S = Calc.scenarios(p, H);
-  const opts = Object.entries(S).filter(([k, v]) => programmes.includes(k) && v.n > 0).map(([k, v]) => ({ k, v, b: Calc.bilan(v, 'ca', H) })).filter(x => x.b);
+  const habHa = c.A * c.hab / 10000, dens = n => habHa > 0 ? n / habHa : 0;
+  const S = Calc.scenarios(p, H), notes = {};
+  if (densMax > 0 && S.B && S.B.n > 0 && dens(S.B.n) > densMax) {
+    const k = densMax / dens(S.B.n), H2 = { ...H, empriseB: H.empriseB * k };
+    S.B = Calc.scenarios(p, H2).B; S.B._H = H2;
+    notes.B = `Immeuble ramené à votre densité maximale de ${densMax} logements/ha (emprise ${Math.round(H2.empriseB * 100)} % au lieu de ${Math.round(H.empriseB * 100)} %).`;
+  }
+  const opts = Object.entries(S).filter(([k, v]) => programmes.includes(k) && v.n > 0).map(([k, v]) => ({ k, v, b: Calc.bilan(v, 'ca', v._H || H), d: dens(v.n) }))
+    .filter(x => x.b && !(densMax > 0 && x.d > densMax * 1.0001));
   const best = opts.filter(x => x.b.L > 0).sort((a, b) => b.b.L - a.b.L)[0];
-  if (!best) return { ok: false, motif: opts.length ? 'Aucun programme ne dégage de prix de terrain positif avec vos hypothèses.' : 'Aucun programme possible avec vos ratios (surface ou façade insuffisante).' };
-  const habA = c.A * c.hab, v = best.v;
-  return { ok: true, k: best.k, nom: v.nom, n: v.n, unit: v.unit, densite: habA > 0 ? Math.round(v.n / (habA / 10000)) : null,
-    L: best.b.L, Lm2: best.b.L / c.A, ca: best.b.ca, marge: best.b.marge, autres: opts.filter(x => x !== best).map(x => ({ k: x.k, nom: x.v.nom, n: x.v.n, unit: x.v.unit, L: x.b.L })),
-    notes: [...(v.notes || []), c.h02 > 0.5 ? 'Zone d\'habitat à caractère rural : gabarit et densité à confirmer avec la commune.' : null].filter(Boolean) };
+  if (!best) return { ok: false, motif: opts.length ? 'Aucun programme ne dégage de prix de terrain positif avec vos hypothèses.' : 'Aucun programme possible avec vos ratios et votre densité maximale.' };
+  const v = best.v;
+  return { ok: true, k: best.k, nom: v.nom, n: v.n, unit: v.unit, densite: habHa > 0 ? Math.round(best.d) : null,
+    L: best.b.L, Lm2: best.b.L / c.A, ca: best.b.ca, marge: best.b.marge,
+    autres: opts.filter(x => x !== best).map(x => ({ k: x.k, nom: x.v.nom, n: x.v.n, unit: x.v.unit, L: x.b.L, densite: Math.round(x.d) })),
+    notes: [notes[best.k], ...(v.notes || []), c.h02 > 0.5 ? 'Zone d\'habitat à caractère rural : gabarit et densité à confirmer avec la commune.' : null].filter(Boolean) };
 }
 
 // Verdict après l'analyse complète (spw.js analyseParcel + resume) : règle simple et affichée.
@@ -222,12 +255,11 @@ export async function rechercher(cr0, opts = {}) {
   const sel = new Set(cr.zones);
   for (const p of f1) {
     p.pts = samplePoints(p.rings);
-    const zs = zones.filter(z => overlap(z.b, p.b));
-    p.zSel = share(p.pts, zs, a => sel.has(a.AFFECT));
-    p.hab = share(p.pts, zs, a => ZONES_LOGEMENT.includes(a.AFFECT));
-    p.h02 = share(p.pts, zs, a => a.AFFECT === 'H02');
-    p.zacc = share(p.pts, zs, a => a.AFFECT === 'D01');
-    p.zLib = [...new Set(zs.filter(z => p.pts.some(([x, y]) => inBox(x, y, z.b) && inPoly(x, y, z.rings))).map(z => z.a.DESCRIPTION || z.a.AFFECT))];
+    // zone de chaque point (une seule passe), puis parts par famille de zones
+    const zs = zones.filter(z => overlap(z.b, p.b)), code = p.pts.map(([x, y]) => { const z = zs.find(z => inPrep(x, y, z)); return z ? z.a.AFFECT : null; });
+    const part = f => p.pts.length ? code.filter(c => c && f(c)).length / p.pts.length : 0;
+    p.zSel = part(c => sel.has(c)); p.hab = part(c => ZONES_LOGEMENT.includes(c)); p.h02 = part(c => c === 'H02'); p.zacc = part(c => c === 'D01');
+    p.zLib = [...new Set(code.filter(Boolean))].map(c => ZONES[c] || c);
   }
   const f2 = f1.filter(p => p.zSel * 100 >= cr.partZone);
   // ordre de vérification : la plus grande surface dans les zones choisies d'abord
@@ -260,13 +292,13 @@ export async function rechercher(cr0, opts = {}) {
       qAll('batiments', { ...polyParams(p.rings), where: '1=1', outFields: 'OBJECTID', returnGeometry: 'true', geometryPrecision: '1' }, fetchFn),
       qAll('alea', { ...polyParams(p.rings), where: 'CODEALEA>=10', outFields: 'CODEALEA,VALEUR,TYPEALEA', returnGeometry: 'true', maxAllowableOffset: '1', geometryPrecision: '1' }, fetchFn),
     ]);
-    if (bt.status === 'fulfilled') { const ps = prep(bt.value); p.bratio = share(p.pts, ps); p.built = p.bratio * p.A; p.nbld = ps.filter(b => p.pts.some(([x, y]) => inBox(x, y, b.b) && inPoly(x, y, b.rings))).length; }
+    if (bt.status === 'fulfilled') { const ps = prep(bt.value); p.bratio = share(p.pts, ps); p.built = p.bratio * p.A; p.nbld = touches(p, ps).length; }
     else { p.bratio = null; p.built = null; p.err = (p.err || []).concat('bâtiments'); }
     if (al.status === 'fulfilled') { const ps = prep(al.value); p.aleaE = share(p.pts, ps, a => a.CODEALEA >= 30); p.aleaM = share(p.pts, ps, a => a.CODEALEA === 20); p.aleaF = share(p.pts, ps, a => a.CODEALEA === 10); p.aleaTypes = [...new Set(ps.map(x => x.a.TYPEALEA).filter(Boolean))]; }
     else { p.aleaE = p.aleaM = p.aleaF = null; p.err = (p.err || []).concat('inondation'); }
     const b = bdes.get(p.k); p.bdes = !bdesOk ? null : b ? 1 : 0; p.bdesCode = b ? b.POLLUE : null; p.bdesUrl = b && b.URL_BDES;
-    p.lot = lots ? lots.filter(l => overlap(l.b, p.b) && p.pts.some(([x, y]) => inBox(x, y, l.b) && inPoly(x, y, l.rings))).map(l => l.a) : null;
-    p.sol = sols ? sols.filter(l => overlap(l.b, p.b) && p.pts.some(([x, y]) => inBox(x, y, l.b) && inPoly(x, y, l.rings))).map(l => l.a) : null;
+    p.lot = lots ? touches(p, lots).map(l => l.a) : null;
+    p.sol = sols ? touches(p, sols).map(l => l.a) : null;
     fait++; step(`Vérification détaillée : ${fait} sur ${det.length} parcelles (bâtiments, inondation)`, 0.62 + 0.36 * fait / det.length);
   });
 
@@ -280,7 +312,7 @@ export async function rechercher(cr0, opts = {}) {
     if (cr.exclLot && p.lot && p.lot.length) motifs.push('permis d\'urbanisation');
     if (cr.facadeMin > 0 && p.front < cr.facadeMin) motifs.push(`façade ${p.front} m`);
     const s = score(p);
-    const rec = opts.Calc ? recommande(p, opts.Calc, opts.H, cr.programmes) : null;
+    const rec = opts.Calc ? recommande(p, opts.Calc, opts.H, cr.programmes, cr.densMax) : null;
     const aConfirmer = [p.bratio == null && 'part bâtie', p.aleaE == null && 'inondation', p.bdes == null && 'état des sols', p.lot == null && 'permis d\'urbanisation', p.sol == null && 'SOL'].filter(Boolean);
     out.push({ k: p.k, div: p.div, sect: p.sect, A: Math.round(p.A), zSel: p.zSel, hab: p.hab, h02: p.h02, zacc: p.zacc, zones: p.zLib,
       bratio: p.bratio, built: p.built == null ? null : Math.round(p.built), nbld: p.nbld, front: p.front,
@@ -288,7 +320,8 @@ export async function rechercher(cr0, opts = {}) {
       lot: p.lot && p.lot.map(l => ({ code: l.CODEUNIQUE, statut: l.STATUT, lien: l.LIENDOC })), sol: p.sol && p.sol.map(l => ({ code: l.CODECARTO, libelle: l.LIBELLE, lien: l.LIENDOC })),
       score: s.total, parts: s.parts, potentiel: potentiel(s.total), rec, exclu: motifs, aConfirmer, rings: p.rings });
   }
-  out.sort((a, b) => (a.exclu.length - b.exclu.length) || (b.score - a.score) || (b.A - a.A));
+  const Lof = r => r.rec && r.rec.ok ? r.rec.L : -Infinity;
+  out.sort((a, b) => (a.exclu.length - b.exclu.length) || (b.score - a.score) || (Lof(b) - Lof(a)) || (b.A - a.A));
   step('Terminé', 1);
   return { criteres: cr, date, total: pc0.total, entonnoir: { commune: all.length, surface: f1.length, zone: f2.length, verifiees: det.length, retenues: out.filter(r => !r.exclu.length).length },
     resultats: out, avertissements: avert, sources: ['parcelles', 'batiments', 'pds', 'alea', 'bdes', 'lot', 'sol'].map(k => ({ nom: sourceNom(k), url: sourceUrl(k) })) };
