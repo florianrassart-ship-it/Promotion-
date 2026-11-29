@@ -1021,12 +1021,12 @@ function opPlan(op,b){const id=op.id;const zacc=DB.operationParcelles(id).some(k
  b.querySelectorAll('[data-jf]').forEach(i=>i.onchange=()=>{const j=js.find(x=>x.id===i.dataset.j);const f=i.dataset.jf,v=i.value;
   if(f==='prevue'&&j.prevue&&v&&v!==j.prevue){const dep=DB.dependants(op,j.id).filter(x=>!x.reelle&&x.prevue&&!(x.lie||{}).prevue);
    if(dep.length){const dd=Math.round((new Date(v)-new Date(j.prevue))/864e5);const d=dialog('Décaler les jalons qui en dépendent ?',`<p class="small">« ${esc(j.nom)} » passe du ${dt(j.prevue)} au ${dt(v)} (${dd>0?'+':''}${dd} jours).</p><p class="small">Jalons qui en dépendent : ${dep.map(x=>esc(x.nom)).join(', ')}.</p>`,`<button value="ok" id="jdY">Décaler aussi ces ${dep.length} jalon${dep.length>1?'s':''}</button><button value="ok" class="ghost" id="jdN">Seulement ce jalon</button>`);
-    d.querySelector('#jdY').onclick=()=>{const r=DB.setJalon(id,j.id,{prevue:v},true);toast(`${r.decales} jalon(s) décalé(s)`);re();};d.querySelector('#jdN').onclick=()=>{DB.setJalon(id,j.id,{prevue:v});re();};return;}}
-  DB.setJalon(id,j.id,{[f]:v});re();});
- b.querySelectorAll('[data-jt]').forEach(i=>i.onchange=()=>DB.setJalon(id,i.dataset.j,{[i.dataset.jt]:i.value}));
- b.querySelectorAll('[data-jc]').forEach(i=>i.onchange=()=>{DB.setJalon(id,i.dataset.jc,{statut:i.checked?'en_cours':''});re();});
- b.querySelectorAll('[data-jn]').forEach(i=>i.onchange=()=>{DB.setJalon(id,i.dataset.jn,{na:i.checked});re();});
- b.querySelectorAll('[data-jd]').forEach(i=>i.onchange=()=>DB.setJalon(id,i.dataset.jd,{depend:i.value}));
+    d.querySelector('#jdY').onclick=()=>{const r=DB.setJalonPlan(id,j.id,{prevue:v},true);toast(`${r.decales} jalon(s) décalé(s)`);re();};d.querySelector('#jdN').onclick=()=>{DB.setJalonPlan(id,j.id,{prevue:v});re();};return;}}
+  DB.setJalonPlan(id,j.id,{[f]:v});re();});
+ b.querySelectorAll('[data-jt]').forEach(i=>i.onchange=()=>DB.setJalonPlan(id,i.dataset.j,{[i.dataset.jt]:i.value}));
+ b.querySelectorAll('[data-jc]').forEach(i=>i.onchange=()=>{DB.setJalonPlan(id,i.dataset.jc,{statut:i.checked?'en_cours':''});re();});
+ b.querySelectorAll('[data-jn]').forEach(i=>i.onchange=()=>{DB.setJalonPlan(id,i.dataset.jn,{na:i.checked});re();});
+ b.querySelectorAll('[data-jd]').forEach(i=>i.onchange=()=>DB.setJalonPlan(id,i.dataset.jd,{depend:i.value}));
  b.querySelectorAll('[data-jx]').forEach(i=>i.onclick=()=>{DB.delJalon(id,i.dataset.jx);re();});
  if($('#jAdd'))$('#jAdd').onclick=()=>{const n=$('#jN').value.trim();if(!n)return;DB.addJalon(id,{nom:n,prevue:$('#jP').value});re();};}
 function opDocs(op,b=$('#opBody')){const id=op.id;const open=op.taches.filter(t=>!t.fait),closed=op.taches.filter(t=>t.fait);

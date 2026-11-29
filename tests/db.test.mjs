@@ -70,3 +70,15 @@ DB._reset(); assert.equal(Object.keys(DB.load().operations).length, 0);
 DB.importJSON(dump); assert.equal(Object.keys(DB.load().operations).length, 1);
 assert.throws(() => DB.importJSON('{"x":1}'));
 console.log('dossiers : tous les tests passent');
+// Foncier et planning (cahier § 19 et § 20) : les deux « setJalon » ne se marchent pas dessus.
+{ const id = Object.keys(DB.load().operations)[0]; const op = DB.load().operations[id];
+  const js = DB.jalons(op); assert.equal(js.length, 13);
+  DB.saveOffre(id, { date: '2027-01-10', montant: 100000, statut: 'envoyee', validite: '2027-02-10' });
+  assert.equal(DB.jalons(op).find(j => j.k === 'offre').reelle, '2027-01-10', 'date d’offre reprise dans le planning');
+  assert.equal(op.taches.find(t => t.auto && t.auto.startsWith('offre:')).echeance, '2027-02-03', 'rappel 7 jours avant expiration');
+  const dep = js.find(j => j.k === 'depot'), per = js.find(j => j.k === 'permis');
+  DB.setJalonPlan(id, dep.id, { prevue: '2027-06-01' }); DB.setJalonPlan(id, per.id, { prevue: '2027-11-01' });
+  assert.equal(DB.setJalonPlan(id, dep.id, { prevue: '2027-07-01' }, true).decales, 1); assert.equal(per.prevue, '2027-12-01');
+  DB.setCompromis(id, { dateLimiteCS: '2027-09-01' }); assert.equal(DB.jalons(op).find(j => j.k === 'cs').prevue, '2027-09-01'); }
+console.log('foncier et planning : tous les tests passent');
+

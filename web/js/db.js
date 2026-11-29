@@ -302,7 +302,7 @@
   }
   function jalonStatut(j, today = now().slice(0, 10)) { if (j.na) return 'na'; if (j.reelle) return 'fait'; if (j.statut === 'en_cours') return (j.fin || j.prevue) && (j.fin || j.prevue) < today ? 'en_retard' : 'en_cours'; return j.prevue && j.prevue < today ? 'en_retard' : 'a_venir'; }
   function dependants(op, jid) { const out = []; const walk = id => op.jalons.filter(j => j.depend === id).forEach(j => { if (!out.includes(j)) { out.push(j); walk(j.id); } }); walk(jid); return out; }
-  function setJalon(id, jid, patch, decaler) {
+  function setJalonPlan(id, jid, patch, decaler) {
     const op = load().operations[id]; jalons(op); const j = op.jalons.find(x => x.id === jid); if (!j) return null;
     const old = j.prevue; Object.assign(j, patch); let n = 0;
     if (decaler && old && patch.prevue && old !== patch.prevue) { const dd = Math.round((new Date(patch.prevue) - new Date(old)) / 864e5);
@@ -405,7 +405,7 @@
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { JALONS, JALON_STATUTS, jalons, jalonStatut, dependants, setJalon, addJalon, delJalon, MAITRISE, OFFRE_STATUTS, CONDITIONS, COMPROMIS, nego, setMaitrise, saveOffre, delOffre, setCompromis, load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { JALONS, JALON_STATUTS, jalons, jalonStatut, dependants, setJalonPlan, addJalon, delJalon, MAITRISE, OFFRE_STATUTS, CONDITIONS, COMPROMIS, nego, setMaitrise, saveOffre, delOffre, setCompromis, load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,
