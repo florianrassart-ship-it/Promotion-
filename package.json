@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node tests/relay.test.mjs && node tests/spw.test.mjs && node tests/bilan.test.mjs && node tests/db.test.mjs && node tests/comite.test.mjs && node tests/comite-api.test.mjs",
     "inventaire": "node scripts/inventaire.mjs data/wallonie",
-    "dev": "npx wrangler pages dev web"
+    "dev": "npx wrangler dev"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

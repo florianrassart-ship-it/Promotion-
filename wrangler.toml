@@ -1,3 +1,11 @@
-name = "terralis"
-pages_build_output_dir = "web"
+# Déploiement Cloudflare Workers (projet « promotion », relié au dépôt GitHub).
+# Les fichiers du site sont dans web/ ; le relais SPW et la rédaction du comité passent par src/worker.js.
+name = "promotion"
+main = "src/worker.js"
 compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./web"
+binding = "ASSETS"
+not_found_handling = "single-page-application"

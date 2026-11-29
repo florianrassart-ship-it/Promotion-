@@ -2,7 +2,16 @@
 
 Tout est gratuit à ce stade. Compte à créer par toi : Cloudflare (et plus tard Supabase).
 
-## 1. Le site et le relais SPW (Cloudflare Pages)
+## 1. Le site et le relais SPW (Cloudflare Workers, relié à GitHub)
+
+Le projet est déployé comme **Worker** nommé `promotion` (Workers & Pages → Create → Import a repository).
+`wrangler.toml` sert le dossier `web/` et passe `/api/spw/*` et `/api/comite` à `src/worker.js`.
+Réglages du build : commande de build vide ou `npm ci`, commande de déploiement `npx wrangler deploy` (valeurs par défaut).
+Chaque commit sur `main` redéploie le site. Les secrets se règlent dans le Worker : Settings → Variables and Secrets.
+
+### Variante Cloudflare Pages (ancienne procédure)
+
+Si l'on préfère Pages, remplacer `wrangler.toml` par `pages_build_output_dir = "web"` puis suivre les étapes ci-dessous.
 
 1. Crée un compte gratuit sur https://dash.cloudflare.com.
 2. Menu **Workers & Pages** → **Create** → onglet **Pages** → **Connect to Git**.
