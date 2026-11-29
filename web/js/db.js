@@ -199,13 +199,13 @@
     'Prix maximum d’acquisition arrêté': op => op.negociation.prixMax != null && op.negociation.prixMax !== '',
     'Contact avec le propriétaire ou son représentant': op => op.negociation.evenements.some(e => e.type === 'contact'),
     'Visite du terrain': op => op.negociation.evenements.some(e => e.type === 'visite'),
-    'Offre transmise': op => op.negociation.evenements.some(e => e.type === 'offre'),
-    'Prix et conditions négociés': op => op.negociation.evenements.some(e => e.type === 'accord'),
+    'Offre transmise': op => op.negociation.evenements.some(e => e.type === 'offre') || (op.negociation.offres || []).some(o => o.statut !== 'brouillon'),
+    'Prix et conditions négociés': op => op.negociation.evenements.some(e => e.type === 'accord') || (op.negociation.offres || []).some(o => o.statut === 'acceptee'),
   };
   const AUTO_AIDE = {
     'Parcelles sélectionnées': 'au moins une parcelle dans le projet', 'Bilan promoteur enregistré': 'une simulation enregistrée dans le projet',
     'Prix maximum d’acquisition arrêté': 'prix maximum saisi dans Foncier et négociation', 'Contact avec le propriétaire ou son représentant': 'un échange « Contact » dans la négociation',
-    'Visite du terrain': 'un échange « Visite » dans la négociation', 'Offre transmise': 'une « Offre » dans la négociation', 'Prix et conditions négociés': 'un « Accord » dans la négociation',
+    'Visite du terrain': 'un échange « Visite » dans la négociation', 'Offre transmise': 'une offre envoyée dans le tableau des offres, ou une « Offre » dans la chronologie', 'Prix et conditions négociés': 'une offre acceptée, ou un « Accord » dans la chronologie',
   };
   function autoCheck(op, c) { const f = AUTO[c.t]; return f && op ? !!f(op) : null; }
   function isDone(op, c) { const a = autoCheck(op, c); return a === null ? !!c.fait : a; }
@@ -247,6 +247,38 @@
     op.negociation.evenements.push(x); op.negociation.evenements.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.saisi < b.saisi ? -1 : 1);
     touchOp(id, 'Négociation : ' + (NEGO_TYPES.find(t => t[0] === x.type) || [0, x.type])[1], x.montant != null ? `${x.montant} €` : x.texte.slice(0, 60));
     persist('Négociation', op.nom, { operation: id }); return x;
+  }
+  /* foncier (cahier § 19) : maîtrise par parcelle, offres, compromis et acte ; les rappels sont des tâches du projet */
+  const MAITRISE = [['non_contacte', 'Non contacté'], ['contacte', 'Contacté'], ['discussion', 'En discussion'], ['accord_principe', 'Accord de principe'], ['offre', 'Offre remise'], ['compromis', 'Compromis signé'], ['acquis', 'Acquis'], ['refus', 'Refus']];
+  const OFFRE_STATUTS = [['brouillon', 'Brouillon'], ['envoyee', 'Envoyée'], ['acceptee', 'Acceptée'], ['refusee', 'Refusée'], ['contre_offre', 'Contre-offre'], ['expiree', 'Expirée']];
+  const CONDITIONS = [['permis', 'Obtention d’un permis d’urbanisme ou d’urbanisation définitif, purgé de tout recours'], ['cu2', 'Obtention d’un certificat d’urbanisme n° 2 favorable'],
+    ['sol', 'Adoption d’un schéma d’orientation local (terrain en ZACC)'], ['pollution', 'Absence de pollution du sol, ou coût de dépollution plafonné'], ['financement', 'Obtention du financement'],
+    ['voisines', 'Acquisition des parcelles voisines nécessaires à l’assemblage'], ['comite', 'Validation par le comité d’investissement']];
+  const COMPROMIS = [['date', 'Compromis signé'], ['dateLimiteCS', 'Date limite des conditions suspensives'], ['actePrevue', 'Acte prévu'], ['acteReelle', 'Acte signé']];
+  function addDays(d, n) { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  function nego(op) { const n = op.negociation; n.maitrise = n.maitrise || {}; n.offres = n.offres || []; n.compromis = n.compromis || {}; return n; }
+  // Rappel = tâche du projet marquée « auto » ; mise à jour ou retirée quand la donnée change (jamais une tâche déjà faite).
+  function rappel(op, key, titre, echeance) {
+    const i = op.taches.findIndex(t => t.auto === key);
+    if (!echeance) { if (i >= 0 && !op.taches[i].fait) op.taches.splice(i, 1); return; }
+    if (i >= 0) { if (!op.taches[i].fait) Object.assign(op.taches[i], { titre, echeance }); return; }
+    op.taches.push({ id: uid('t'), titre, phase: 'acquisition', responsable: '', echeance, fait: false, cree: now(), auto: key });
+  }
+  function setMaitrise(id, k, statut) { const op = load().operations[id]; nego(op).maitrise[k] = statut; touchOp(id, 'Maîtrise foncière', `${k} : ${(MAITRISE.find(m => m[0] === statut) || [0, statut])[1]}`); persist('Maîtrise foncière', op.nom, { operation: id }); }
+  function saveOffre(id, o) {
+    if (!o.date || !(+o.montant > 0)) throw new Error('Date et montant obligatoires');
+    if (o.validite && o.validite < o.date) throw new Error('La validité ne peut pas précéder la date de l’offre');
+    const op = load().operations[id]; const n = nego(op); const x = Object.assign({ statut: 'brouillon', conditions: [], autre: '', fichier: '' }, n.offres.find(y => y.id === o.id) || {}, clone(o), { id: o.id || uid('f'), montant: +o.montant });
+    n.offres = n.offres.filter(y => y.id !== x.id).concat(x).sort((a, b) => a.date.localeCompare(b.date));
+    const vive = ['brouillon', 'envoyee', 'contre_offre'].includes(x.statut);
+    rappel(op, 'offre:' + x.id, `Offre du ${x.date.split('-').reverse().join('/')} : expire le ${(x.validite || '').split('-').reverse().join('/')}`, vive && x.validite ? addDays(x.validite, -7) : '');
+    touchOp(id, o.id ? 'Offre modifiée' : 'Offre ajoutée', `${x.montant} € · ${(OFFRE_STATUTS.find(s => s[0] === x.statut) || [0, x.statut])[1]}`); persist('Offre', op.nom, { operation: id }); return x;
+  }
+  function delOffre(id, oid) { const op = load().operations[id]; const n = nego(op); n.offres = n.offres.filter(y => y.id !== oid); rappel(op, 'offre:' + oid, '', ''); touchOp(id, 'Offre supprimée', ''); persist('Offre', op.nom, { operation: id }); }
+  function setCompromis(id, patch) {
+    const op = load().operations[id]; const c = Object.assign(nego(op).compromis, patch);
+    for (const [k, l] of COMPROMIS) if (k !== 'acteReelle' && k !== 'date') rappel(op, 'compromis:' + k, l, c[k] && !(k === 'actePrevue' && c.acteReelle) ? c[k] : '');
+    touchOp(id, 'Compromis et acte', Object.keys(patch).join(', ')); persist('Compromis et acte', op.nom, { operation: id }); return c;
   }
   function setAcq(id, i, patch) { const op = load().operations[id]; Object.assign(op.acquisition[i], patch); touchOp(id, 'Acquisition', `${op.acquisition[i].t} : ${patch.statut || 'note'}`); persist('Acquisition', op.nom, { operation: id }); return op.acquisition[i]; }
 
@@ -341,7 +373,7 @@
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { MAITRISE, OFFRE_STATUTS, CONDITIONS, COMPROMIS, nego, setMaitrise, saveOffre, delOffre, setCompromis, load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,

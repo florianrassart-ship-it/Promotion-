@@ -482,3 +482,9 @@ dialog .dlg.wide,.dlg.wide{width:min(860px,92vw)}
 .cm-hm td.ok,.cm-m.ok{background:var(--sage-50)}.cm-hm td.attention,.cm-m.attention{background:var(--amber-50)}.cm-hm td.ko,.cm-m.ko{background:var(--rose-50)}
 .cm-mx{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;flex:1}
 .cm-m{border-radius:2px;font-size:10px;font-weight:600;color:var(--navy);display:flex;align-items:center;justify-content:center}
+/* Foncier : conditions suspensives */
+.conds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 18px}
+.conds .chk{align-items:flex-start;line-height:1.4;padding:4px 0}
+.conds .chk input{margin-top:3px}
+.conds .badge{white-space:normal}
+@media (max-width:900px){.conds{grid-template-columns:1fr}}
