@@ -108,10 +108,10 @@ const U = 'http://localhost:8773/', step = t => console.log('✓ ' + t);
   assert.ok(o.sw <= o.W && !o.inner.length, 'débordement : ' + JSON.stringify(o));
   step('aucun débordement à 1280 px');
 
-  // Fichiers Statbel absents : repli automatique sur l'IWEPS WalStat, signalé
+  // Cas normal (choix de Florian) : pas de fichiers Statbel, chiffres de l'IWEPS WalStat
   NOSB = true; await p.evaluate(() => location.reload()); await p.waitForSelector('text=Marché immobilier', { timeout: 10000 });
   const t2 = (await p.textContent('#opBody')).replace(/\s+/g, ' ');
-  for (const s of ['Fichiers Statbel détaillés pas encore importés', 'IWEPS WalStat (Statbel), population par classes d\'âges', '4 000', '65 ans et plus', 'Non publiée par cette source', '230 000', '2023 · 412 ventes', 'échantillon faible', 'IWEPS WalStat (Statbel, SPF Finances), prix de l\'immobilier résidentiel', 'pas encore importés'])
+  for (const s of ['Chiffres Statbel republiés par l\'IWEPS', 'IWEPS WalStat (Statbel), population par classes d\'âges', '4 000', '65 ans et plus', 'Non publiée par cette source', '230 000', '2023 · 412 ventes', 'échantillon faible', 'IWEPS WalStat (Statbel, SPF Finances), prix de l\'immobilier résidentiel', 'ne publie pas le détail par secteur'])
     assert.ok(t2.includes(s), 'repli affiché : ' + s);
   assert.ok(!t2.includes('source indisponible'), 'aucune source en panne pendant le repli');
   await p.click('[data-useprix="appartements"]'); await p.waitForSelector('#mhS'); await p.click('#mhOk'); await p.waitForTimeout(150);
@@ -119,7 +119,7 @@ const U = 'http://localhost:8773/', step = t => console.log('✓ ' + t);
   const o2 = await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   assert.ok(o2, 'débordement en repli');
   NOSB = false;
-  step('fichiers Statbel absents : repli IWEPS WalStat signalé, sources et années affichées, hypothèse sourcée');
+  step('cas normal sans fichiers Statbel : chiffres IWEPS WalStat signalés, sources et années affichées, hypothèse sourcée');
 
   // Source en panne : message, aucune valeur inventée
   await ctx.unroute(/odwb\.be/); await ctx.route(/odwb\.be/, r => r.fulfill({ status: 503, body: '' }));

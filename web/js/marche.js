@@ -5,7 +5,7 @@
 //   3. Concurrence et activité urbanistique : avis d'enquête et annonces de projet publiés par les communes (iMio),
 //      permis d'urbanisation du SPW, avis « permis unique » commerciaux (SPW Économie), certificats PEB de logements neufs.
 // Règle : rien n'est estimé. Une source qui ne répond pas affiche « source indisponible », jamais une valeur de remplacement.
-// Les fichiers Statbel sont préparés chaque mois par scripts/statbel.mjs (web/data/statbel) ; le reste est interrogé en direct.
+// Tout est interrogé en direct (IWEPS WalStat sur l'ODWB, SPW, communes). Un import manuel des fichiers Statbel détaillés reste possible.
 
 export const ODWB = 'https://www.odwb.be/api/explore/v2.1/catalog/datasets/';
 export const ODWB_PAGE = id => `https://www.odwb.be/explore/dataset/${id}/information/`;
@@ -115,8 +115,8 @@ export async function localiser(capakeys) {
   return { x, y, lon, lat, ins: com.attributes.ADMUKEY, commune: com.attributes.NAMEFRE || com.attributes.NAMEGER, n: l72.length, date: today() };
 }
 
-// Fichiers Statbel préparés par scripts/statbel.mjs. S'ils manquent (Statbel bloque les téléchargements automatiques),
-// repli sur les mêmes chiffres Statbel republiés par l'IWEPS WalStat : sans secteur statistique, sans semestre ni terrains,
+// Source retenue par Florian : l'IWEPS WalStat. Les fichiers Statbel détaillés (scripts/statbel.mjs, import manuel) sont lus
+// s'ils sont présents dans web/data/statbel ; sinon (cas normal, Statbel bloque les téléchargements automatiques) on lit les mêmes chiffres Statbel republiés par l'IWEPS WalStat : sans secteur statistique, sans semestre ni terrains,
 // avec d'autres classes d'âges. Le repli est signalé à l'écran et chaque chiffre garde sa source.
 export async function statbel(ins) {
   try { return await getJSON(`data/statbel/communes/${ins}.json`); }
@@ -313,7 +313,7 @@ export async function render(el, ctx) {
   const srcOf = (o, k, extra) => o && o[k] && { titre: o[k].titre, url: o[k].page, periode: [o[k].periode, extra].filter(Boolean).join(' · '), date: null };
   const srcSB = (k, extra) => srcOf(S, k, extra);
   const repli = (sb && sb.repli) || (ECH.ok && ECH.v.repli);
-  const avisRepli = repli ? `<div class="alert info" style="margin-top:8px"><span><b>Fichiers Statbel détaillés pas encore importés.</b> Les prix et la population viennent des mêmes chiffres Statbel republiés par l'IWEPS (WalStat) : pas de détail par secteur statistique, ni de semestre, ni d'évolution sur 10 ans, et des classes d'âges différentes.</span></div>` : '';
+  const avisRepli = repli ? `<div class="alert info" style="margin-top:8px"><span><b>Chiffres Statbel republiés par l'IWEPS (WalStat).</b> Cette source ne donne ni le détail par secteur statistique, ni le dernier semestre de ventes, ni l'évolution sur 10 ans, et ses classes d'âges sont plus larges.</span></div>` : '';
   const head = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>${esc(loc.commune)} <span class="faint small">· INS ${esc(loc.ins)}</span></h3><span class="badge st-ok">Données publiques en direct</span></div>
    <p class="small muted" style="margin:0">Commune et centre des ${loc.n} parcelle(s) établis par le SPW (plan parcellaire 2025, limites administratives). Ces statistiques sont des agrégats publics publiés avec retard : l'année de chaque chiffre est indiquée. Elles sont indicatives et ne remplacent ni une étude de marché ni l'avis de la commune.</p></div>`;
 
@@ -341,7 +341,7 @@ export async function render(el, ctx) {
    <h4 style="margin:16px 0 6px">Secteur statistique du projet</h4>
    ${sect ? `<table class="kv"><tr><th>Secteur</th><td>${esc(sect.nom || '')} <span class="xs faint">${esc(sect.code)}</span></td></tr><tr><th>Population</th><td class="n">${nb(sect.population)}${sect.ha ? ` <span class="xs faint">${fmt(sect.population / sect.ha * 100)} hab./km² (calcul Terralis)</span>` : ''}</td></tr>
      ${sect.revenus && sect.revenus[0] ? `<tr><th>Revenu net imposable médian (revenus ${sect.revenus[0].annee})</th><td class="n">${eur(sect.revenus[0].median)}${rangs && rangs.n > 1 ? ` <span class="xs faint">${rangs.rang}e sur ${rangs.n} secteurs de la commune</span>` : ''}</td></tr><tr><th>Déclarations</th><td class="n">${nb(sect.revenus[0].declarations)}</td></tr>` : '<tr><th>Revenus</th><td class="muted">Non publiés (secret statistique)</td></tr>'}</table>${src(srcSB('population'))}${sect.revenus ? src(srcSB('revenus')) : ''}`
-      : `<p class="small muted">${repli ? 'Le détail par secteur statistique (population, revenus) n\'est disponible qu\'avec les fichiers Statbel, pas encore importés.' : sb ? 'Le centre des parcelles ne tombe dans aucun secteur publié.' : 'Fichier Statbel des secteurs indisponible.'}</p>`}</div>`;
+      : `<p class="small muted">${repli ? 'L\'IWEPS ne publie pas le détail par secteur statistique (population, revenus).' : sb ? 'Le centre des parcelles ne tombe dans aucun secteur publié.' : 'Fichier Statbel des secteurs indisponible.'}</p>`}</div>`;
 
   /* 2. marché */
   const px = sb ? resumePrix(sb.prix || []) : {}, tb = sb ? resumeTerrains(sb.terrains) : null;
@@ -358,7 +358,7 @@ export async function render(el, ctx) {
    ${tb ? `<table class="kv"><tr><th>Prix moyen au m² (${tb.annee})</th><td class="n">${fmt(tb.prix, 2)} €/m² <span class="xs faint">1 an : ${pctTxt(tb.evol1)}</span></td></tr></table>
      <div class="alert warn" style="margin-top:8px"><span><b>Ordre de grandeur, pas une estimation.</b> Statbel ne publie plus ce prix par commune après ${tb.annee}, et le nombre de ventes n'est pas diffusé dans cette série : le chiffre est ancien et ne vaut pas prix d'un terrain pour promoteur. Préférez une référence de l'équipe ci-dessous.</span></div>
      <p style="margin:8px 0 0"><button class="sm" data-useterrain="1">Utiliser comme hypothèse malgré tout</button></p>${src(srcSB('terrains'))}`
-      : `<p class="small muted">${sb && sb.repli ? 'Le prix des terrains à bâtir n\'est disponible qu\'avec les fichiers Statbel, pas encore importés.' : 'Aucun prix de terrain à bâtir publié pour cette commune.'}</p>`}
+      : `<p class="small muted">${sb && sb.repli ? 'L\'IWEPS ne publie pas le prix des terrains à bâtir par commune.' : 'Aucun prix de terrain à bâtir publié pour cette commune.'}</p>`}
    ${LOG.ok || AUT.ok ? `<h4 style="margin:16px 0 6px">Parc et production de logements</h4><table class="kv">
      ${LOG.ok && LOG.v.com ? `<tr><th>Appartements dans le parc (${esc(String(LOG.v.periode).slice(0, 4))})</th><td class="n">${pc(LOG.v.com.part_de_buildings_et_immeubles_a_appartements_parmi_les_logements)} <span class="xs faint">Wallonie ${pc(LOG.v.wal && LOG.v.wal.part_de_buildings_et_immeubles_a_appartements_parmi_les_logements)}</span></td></tr>` : ''}
      ${AUT.ok && AUT.v.com ? `<tr><th>Appartements parmi les logements neufs autorisés (${esc(String(AUT.v.periode).slice(0, 4))})</th><td class="n">${pc(AUT.v.com.part_d_appartements_parmi_les_logements_autorises_nouvelles_constructions)} <span class="xs faint">Wallonie ${pc(AUT.v.wal && AUT.v.wal.part_d_appartements_parmi_les_logements_autorises_nouvelles_constructions)}</span></td></tr>` : ''}</table>${LOG.ok ? src(LOG.v.source) : ''}${AUT.ok ? src(AUT.v.source) : ''}` : ''}
@@ -385,7 +385,7 @@ export async function render(el, ctx) {
     ...Object.values(d.opportunites).filter(o => !o.operationId && fold(o.commune).includes(fc)).map(o => `<li><a href="#pipeline/${o.id}">${esc(o.nom)}</a> <span class="xs faint">opportunité</span></li>`)];
 
   el.innerHTML = head + `<div class="stack-v">${marche}${demo}${conc}</div>` + refsCard(ctx, loc) +
-    `<div class="card" style="margin-top:16px"><h3>Mes dossiers dans la commune</h3>${autres.length ? `<ul class="small">${autres.join('')}</ul>` : '<p class="small muted">Aucun autre dossier à ' + esc(loc.commune) + '.</p>'}${sb && S.prix ? `<p class="xs faint">Fichiers Statbel importés automatiquement chaque mois.</p>` : ''}</div>`;
+    `<div class="card" style="margin-top:16px"><h3>Mes dossiers dans la commune</h3>${autres.length ? `<ul class="small">${autres.join('')}</ul>` : '<p class="small muted">Aucun autre dossier à ' + esc(loc.commune) + '.</p>'}</div>`;
 
   /* actions */
   const r2 = el.querySelector('#mkR2');
