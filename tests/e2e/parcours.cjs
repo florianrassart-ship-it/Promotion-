@@ -57,7 +57,7 @@ const step = (n, t) => { ok.push(`✓ ${n}. ${t}`); console.log(`✓ ${n}. ${t}`
   await cp(idx[1]); await cp(idx[2], true); await p2.waitForTimeout(150);
   assert.match(await p2.textContent('#quick'), /2 parcelles/);
   if (OUT) await p2.screenshot({ path: path.join(OUT, '04-selection-multiple.png') });
-  await p2.click('#pFoot button:has-text("Opération")'); await p2.click('dialog .res li');
+  await p2.click('#pFoot button:has-text("Projet")'); await p2.click('dialog .res li');
   await p2.waitForSelector('#opTabs');
   const nParc = await p2.evaluate(() => { const d = JSON.parse(localStorage.getItem('terralis-db-v1')); const op = Object.values(d.operations)[0]; return op.opportunites.flatMap(id => d.opportunites[id].parcelles).length; });
   assert.equal(nParc, 3); step(4, 'Deux parcelles ajoutées par sélection multiple à la même opération (3 parcelles au total)');
@@ -66,10 +66,10 @@ const step = (n, t) => { ok.push(`✓ ${n}. ${t}`); console.log(`✓ ${n}. ${t}`
   await p2.click('#opTabs a:has-text("Bilan")'); await p2.waitForSelector('#fBil'); await p2.click('#fBil');
   await p2.waitForSelector('#heroV, #hero .big'); await p2.waitForTimeout(400);
   const v1 = await p2.textContent('#hero .big');
-  await p2.click('button:has-text("Enregistrer dans une opération")'); await p2.fill('#sL', 'Prix de base'); await p2.click('#sOk'); await p2.waitForTimeout(200);
+  await p2.click('button:has-text("Enregistrer dans un projet")'); await p2.fill('#sL', 'Prix de base'); await p2.click('#sOk'); await p2.waitForTimeout(200);
   await p2.$eval('#dP', e => { e.value = 10; e.dispatchEvent(new Event('input')); }); await p2.waitForTimeout(450);
   const v2 = await p2.textContent('#hero .big'); assert.notEqual(v1, v2); step(5, `Hypothèse modifiée (prix de vente +10 %) : prix maximum recalculé (${v1.trim()} → ${v2.trim()})`);
-  await p2.click('button:has-text("Enregistrer dans une opération")'); await p2.fill('#sL', 'Prix +10 %'); await p2.click('#sOk'); await p2.waitForTimeout(200);
+  await p2.click('button:has-text("Enregistrer dans un projet")'); await p2.fill('#sL', 'Prix +10 %'); await p2.click('#sOk'); await p2.waitForTimeout(200);
   await p2.goto(opUrl.replace(/\/?$/, '') + '/faisabilite'); await p2.waitForTimeout(300);
   assert.equal(await p2.locator('[data-rs]').count(), 2);
   if (OUT) await p2.screenshot({ path: path.join(OUT, '06-versions.png'), fullPage: true });

@@ -104,4 +104,14 @@ for (const [nom, dd] of [['reel', d], ['demo', dDemo]]) {
   assert.ok(out.shapes[2] >= 12, 'plan cadastral dessiné');
   if (nom === 'reel') console.log('pptx :', f);
 }
+
+// Constat identique sur deux parcelles : une seule ligne, avec les deux parcelles (cahier § 29, correction 9).
+{
+  const inp = input(Object.assign({}, Calc.H0)); const c4 = { texte: 'Gabarit à obtenir auprès de la commune.', source: null };
+  inp.urbanisme = [{ capakey: ps[0].k, c1: [], c2: [], c3: [], c4: [c4] }, { capakey: ps[1].k, c1: [], c2: [], c3: [], c4: [c4] }];
+  const dd = T.dossier(inp);
+  assert.equal(dd.urbanisme.c4.length, 1, 'constat regroupé');
+  assert.equal(dd.urbanisme.c4[0].texte, `${ps[0].k} et ${ps[1].k} : Gabarit à obtenir auprès de la commune.`);
+  assert.equal(T.texteAuto(dd).champs.questions_commune.length, 1, 'question non répétée');
+}
 console.log('comité : tous les tests passent');

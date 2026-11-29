@@ -63,10 +63,21 @@
 
     const urbanisme = { c1: [], c2: [], c3: [], c4: [] };
     let nf = 0;
+    // Un même constat sur plusieurs parcelles n'apparaît qu'une fois, avec les parcelles concernées (cahier § 29, correction 9).
+    const lib = k => (parcelles.find(p => p.capakey === k) || { libelle: k }).libelle;
+    const multi = (input.urbanisme || []).length > 1;
+    const vus = {};
     for (const u of input.urbanisme || []) for (const cat of ['c1', 'c2', 'c3', 'c4']) for (const it of u[cat] || []) {
       const sid = it.source ? S(it.source.libelle, it.source.date || ex, it.source.url, 'officielle') : null;
-      urbanisme[cat].push({ id: 'F' + (++nf), parcelle: u.capakey, texte: stripHtml(it.texte), source: sid });
+      const texte = stripHtml(it.texte), cle = cat + '|' + texte;
+      if (vus[cle]) { if (!vus[cle].parcelles.includes(u.capakey)) vus[cle].parcelles.push(u.capakey); if (!vus[cle].source) vus[cle].source = sid; continue; }
+      const f = { id: 'F' + (++nf), parcelle: u.capakey, parcelles: [u.capakey], texte0: texte, texte, source: sid };
+      vus[cle] = f; urbanisme[cat].push(f);
     }
+    if (multi) for (const cat of ['c1', 'c2', 'c3', 'c4']) for (const f of urbanisme[cat]) {
+      const ls = f.parcelles.map(lib); f.texte = `${ls.length > 1 ? ls.slice(0, -1).join(', ') + ' et ' + ls[ls.length - 1] : ls[0]} : ${f.texte0}`;
+    }
+    for (const cat of ['c1', 'c2', 'c3', 'c4']) for (const f of urbanisme[cat]) delete f.texte0;
 
     const sim = input.simulation || null;
     const h = sim ? sim.hypotheses : null;

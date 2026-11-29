@@ -20,19 +20,20 @@ const U = 'http://localhost:8772/', step = t => console.log('✓ ' + t);
   // N : nouveau projet, nom obligatoire
   await p.keyboard.press('n'); await p.waitForSelector('#nOp'); await p.click('#nOk');
   assert.ok(await p.isVisible('#nOp'), 'nom obligatoire');
-  await p.fill('#nOp', 'Projet navigation'); await p.fill('#nResp', 'F. R.'); await p.selectOption('#nEt', 'offre');
+  await p.fill('#nOp', 'Projet navigation'); await p.fill('#nResp', 'F. R.'); await p.selectOption('#nEt', 'qualification');
   const demain = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10); await p.fill('#nCom', demain); await p.fill('#nProg', '6 maisons'); await p.fill('#nNote', 'Première visite faite');
   await p.click('#nOk'); await p.waitForSelector('#opTabs');
   const op = await p.evaluate(() => Object.values(window.TerralisDB.load().operations)[0]);
-  assert.equal(op.nom, 'Projet navigation'); assert.equal(op.etape, 'offre'); assert.equal(op.responsable, 'F. R.'); assert.equal(op.dateComite, demain); assert.equal(op.description, '6 maisons'); assert.equal(op.notes[0].texte, 'Première visite faite');
+  assert.equal(op.nom, 'Projet navigation'); assert.equal(op.phases[0].statut, 'terminee'); assert.equal(await p.evaluate(id => window.TerralisDB.etapeOf(window.TerralisDB.load().operations[id]).t, op.id), 'Qualification', 'étape déduite des phases'); assert.equal(op.responsable, 'F. R.'); assert.equal(op.dateComite, demain); assert.equal(op.description, '6 maisons'); assert.equal(op.notes[0].texte, 'Première visite faite');
   assert.equal(await p.locator('#opTabs a').count(), 9, '9 onglets');
-  step('raccourci N : formulaire complet, nom obligatoire, projet créé avec étape, comité, programme et note');
+  assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll('#opTabs a')].map(a => Math.round(a.getBoundingClientRect().top))).size), 1, '9 onglets sur une ligne à 1280 px');
+  step('raccourci N : formulaire complet, nom obligatoire, projet créé avec phase de départ, comité, programme et note ; étape déduite des phases');
 
   // Abandon : motif obligatoire
-  await p.selectOption('#opEt', 'abandonne'); await p.waitForSelector('#abM'); await p.click('#abOk'); assert.ok(await p.isVisible('#abM'), 'motif obligatoire');
+  await p.click('#opAb'); await p.waitForSelector('#abM'); await p.click('#abOk'); assert.ok(await p.isVisible('#abM'), 'motif obligatoire');
   await p.fill('#abM', 'Prix vendeur trop élevé'); await p.click('#abOk'); await p.waitForTimeout(150);
   assert.equal(await p.evaluate(id => window.TerralisDB.load().operations[id].motifAbandon, op.id), 'Prix vendeur trop élevé'); step('abandon avec motif obligatoire');
-  await p.selectOption('#opEt', 'etude'); await p.waitForTimeout(100);
+  await p.click('#opAb'); await p.waitForTimeout(100); assert.equal(await p.evaluate(id => window.TerralisDB.load().operations[id].etape, op.id), '', 'projet repris');
 
   // adresses du cahier
   await p.goto(U + `#projets/${op.id}/bilan`); await p.waitForSelector('#opTabs a.on'); assert.equal(await p.textContent('#opTabs a.on'), 'Bilan');

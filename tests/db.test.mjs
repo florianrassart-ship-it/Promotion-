@@ -31,18 +31,21 @@ assert.deepEqual(DB.operationParcelles(op.id).sort(), [p1.capakey, p2.capakey, p
 assert.equal(DB.load().opportunites[o.id].statut, 'convertie');
 assert.equal(DB.load().opportunites[o.id].surface, 2220);
 
-// Avancement = éléments réellement accomplis.
-assert.equal(DB.progress(DB.load().operations[op.id]).done, 0);
-DB.setCheck(op.id, 'prospection', 0, true);
+// Avancement = éléments réellement accomplis. « Parcelles sélectionnées » se coche seule (le projet a des parcelles).
+assert.equal(DB.progress(DB.load().operations[op.id]).done, 1);
+assert.equal(DB.etapeOf(DB.load().operations[op.id]).t, 'Prospection');
+DB.setCheck(op.id, 'prospection', 1, true);
 DB.setJalon(op.id, 'prospection', true);
 const pr = DB.progress(DB.load().operations[op.id]);
-assert.equal(pr.done, 2);
+assert.equal(pr.done, 3);
+assert.equal(DB.etapeOf(DB.load().operations[op.id]).t, 'Qualification', 'étape = première phase non terminée');
 assert.equal(DB.load().operations[op.id].phases[0].statut, 'terminee');
 
 // Test 6 : enregistrer une simulation et retrouver la précédente.
 DB.saveSimulation(op.id, { scenario: 'B', methode: 'ca', hypotheses: { prixAppart: 3800 }, resultat: { L: 1000000 } });
 DB.saveSimulation(op.id, { scenario: 'B', methode: 'ca', hypotheses: { prixAppart: 4000 }, resultat: { L: 1300000 } });
 const sims = DB.load().operations[op.id].simulations;
+assert.equal(DB.isDone(DB.load().operations[op.id], { t: 'Bilan promoteur enregistré', fait: false }), true, 'case liée à une simulation enregistrée');
 assert.equal(sims.length, 2);
 assert.equal(sims[1].hypotheses.prixAppart, 3800, 'la version 1 reste intacte');
 assert.equal(sims[0].version, 2);
@@ -58,7 +61,7 @@ assert.ok(DB.load().operations[op.id].historique.some(h => /Offre/.test(h.action
 // Tâches et journal.
 const t = DB.addTache(op.id, { titre: 'Demander les renseignements urbanistiques', phase: 'qualification', echeance: '2026-12-10' });
 DB.setTache(op.id, t.id, { fait: true });
-assert.equal(DB.progress(DB.load().operations[op.id]).done, 3);
+assert.equal(DB.progress(DB.load().operations[op.id]).done, 6, '3 + bilan enregistré + offre transmise (automatiques) + tâche');
 assert.ok(DB.load().journal.length > 5);
 
 // Export / import.

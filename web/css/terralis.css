@@ -440,3 +440,12 @@ a.kpi:hover{border-color:var(--blue-600)}.kpi .v.neg{color:var(--rose-700)}
 .walmap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 .scalebar{display:flex;align-items:center;gap:6px;margin-bottom:4px}.scalebar i{display:inline-block;height:6px;border:1.5px solid var(--ink);border-top:0}
 .m-tools .seg{box-shadow:var(--sh-1)}
+.funnel tr.zero td{color:var(--mute)}.funnel tr.zero .fbar{opacity:.15}
+/* Cahier § 29 : boutons radio alignés sur leur libellé ; 9 onglets projet sur une ligne dès 1 280 px */
+.lay input[type=radio],.lay input[type=checkbox],.chk input[type=radio]{width:auto;height:auto;flex:none;margin:0;padding:0}
+.optabs{flex-wrap:nowrap;gap:0}
+.optabs a{padding:10px 9px}
+.optabs .tdot{margin-right:5px}
+@media (max-width:1180px){.optabs{flex-wrap:wrap}}
+.optabs .ts{display:none}
+@media (max-width:1599px){.optabs .tl{display:none}.optabs .ts{display:inline}}

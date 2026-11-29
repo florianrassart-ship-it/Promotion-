@@ -135,12 +135,14 @@
   function newPhases() { return PHASES.map(p => ({ k: p.k, statut: 'a_venir', check: p.check.map(t => ({ t, fait: false })), jalon: false, responsable: '', echeance: '' })); }
   // Étapes du projet (cahier des charges § 15)
   const ETAPES = [['etude', 'Étude'], ['offre', 'Offre remise'], ['compromis', 'Compromis'], ['permis_demande', 'Permis demandé'], ['permis_obtenu', 'Permis obtenu'], ['acte', 'Acte'], ['predev', 'Pré-développement'], ['cloture', 'Clôturé'], ['abandonne', 'Abandonné']];
-  function createOperation({ nom, opportunites = [], responsable = '', equipe = '', etape = 'etude', dateComite = '', programme = '', note = '' }) {
+  function createOperation({ nom, opportunites = [], responsable = '', equipe = '', phase = '', dateComite = '', programme = '', note = '' }) {
     const d = load();
-    const op = { id: uid('op'), nom: nom || 'Nouvelle opération', opportunites: [], statut: 'en_cours', responsable, equipe, etape: ETAPES.some(e => e[0] === etape) ? etape : 'etude', dateComite, description: programme,
+    const op = { id: uid('op'), nom: nom || 'Nouvelle opération', opportunites: [], statut: 'en_cours', responsable, equipe, etape: '', dateComite, description: programme,
       phases: newPhases(), taches: [], negociation: { contact: '', coordonnees: '', prixDemande: null, prixCible: null, prixMax: null, conditions: '', evenements: [] },
       acquisition: ACQ_ITEMS.map(t => ({ t, statut: 'a_faire', note: '', date: '' })), simulations: [], documents: [], notes: [], historique: [], cree: now(), maj: now() };
-    op.phases[0].statut = 'en_cours';
+    const pi = Math.max(0, PHASES.findIndex(p => p.k === phase));
+    op.phases.forEach((p, i) => { if (i < pi) { p.statut = 'terminee'; p.jalon = true; } });
+    op.phases[pi].statut = 'en_cours';
     d.operations[op.id] = op;
     op.historique.push({ date: op.cree, action: 'Création', detail: '' });
     if (note) op.notes.unshift({ date: op.cree, texte: note });
@@ -190,13 +192,36 @@
   }
   const phaseTitle = k => (PHASES.find(p => p.k === k) || { t: k }).t;
   // Avancement = éléments réellement accomplis (cases de checklist + jalons) / total. Les tâches comptent aussi.
+  // Cases liées à une donnée : cochées seules quand la donnée existe (cahier § 29, correction 8). null = case manuelle.
+  const AUTO = {
+    'Parcelles sélectionnées': op => operationParcelles(op.id).length > 0,
+    'Bilan promoteur enregistré': op => op.simulations.length > 0,
+    'Prix maximum d’acquisition arrêté': op => op.negociation.prixMax != null && op.negociation.prixMax !== '',
+    'Contact avec le propriétaire ou son représentant': op => op.negociation.evenements.some(e => e.type === 'contact'),
+    'Visite du terrain': op => op.negociation.evenements.some(e => e.type === 'visite'),
+    'Offre transmise': op => op.negociation.evenements.some(e => e.type === 'offre'),
+    'Prix et conditions négociés': op => op.negociation.evenements.some(e => e.type === 'accord'),
+  };
+  const AUTO_AIDE = {
+    'Parcelles sélectionnées': 'au moins une parcelle dans le projet', 'Bilan promoteur enregistré': 'une simulation enregistrée dans le projet',
+    'Prix maximum d’acquisition arrêté': 'prix maximum saisi dans Foncier et négociation', 'Contact avec le propriétaire ou son représentant': 'un échange « Contact » dans la négociation',
+    'Visite du terrain': 'un échange « Visite » dans la négociation', 'Offre transmise': 'une « Offre » dans la négociation', 'Prix et conditions négociés': 'un « Accord » dans la négociation',
+  };
+  function autoCheck(op, c) { const f = AUTO[c.t]; return f && op ? !!f(op) : null; }
+  function isDone(op, c) { const a = autoCheck(op, c); return a === null ? !!c.fait : a; }
+  // Étape du projet = première phase non terminée (cahier § 29, correction 7) ; « Abandonné » est un état à part, avec motif.
+  function etapeOf(op) {
+    if (op.etape === 'abandonne') return { k: 'abandonne', t: 'Abandonné' };
+    const i = op.phases.findIndex(p => p.statut !== 'terminee');
+    return i < 0 ? { k: 'cloture', t: 'Clôturé' } : { k: PHASES[i].k, t: PHASES[i].t };
+  }
   function progress(op) {
     let tot = 0, done = 0;
-    op.phases.forEach(p => { tot += p.check.length + 1; done += p.check.filter(c => c.fait).length + (p.jalon ? 1 : 0); });
+    op.phases.forEach(p => { tot += p.check.length + 1; done += p.check.filter(c => isDone(op, c)).length + (p.jalon ? 1 : 0); });
     op.taches.forEach(t => { tot++; if (t.fait) done++; });
     return { done, tot, pct: tot ? done / tot : 0 };
   }
-  function phaseProgress(ph) { const tot = ph.check.length + 1; const done = ph.check.filter(c => c.fait).length + (ph.jalon ? 1 : 0); return done / tot; }
+  function phaseProgress(ph, op) { const tot = ph.check.length + 1; const done = ph.check.filter(c => op ? isDone(op, c) : c.fait).length + (ph.jalon ? 1 : 0); return done / tot; }
 
   /* tâches */
   function addTache(id, t) {
@@ -269,7 +294,7 @@
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,
