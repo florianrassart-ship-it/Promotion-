@@ -10,7 +10,7 @@ les hypothèses de démonstration sont signalées comme telles.
 
 | Dossier | Rôle |
 |---|---|
-| `web/` | Le site. `index.html` : l'application ; `css/terralis.css` : système de design ; `js/calc.js` : scénarios et bilan ; `js/spw.js` : client des services du SPW ; `js/db.js` : dossiers (opportunités, opérations) ; `js/comite.js` : « Préparer le comité » (dossier structuré, grille de décision, sensibilité et tornade, vérification, PowerPoint à sections choisies avec graphiques natifs, aperçu) ; `vendor/` : pptxgenjs. |
+| `web/` | Le site. `index.html` : l'application ; `css/terralis.css` : système de design ; `js/calc.js` : scénarios et bilan ; `js/spw.js` : client des services du SPW ; `js/prospect.js` et `js/prospect-view.js` : recherche par critères sur toute commune wallonne (parcelles, zones, bâti, inondation, sol, permis, façade, score, recommandation de programme) ; `js/db.js` : dossiers (opportunités, opérations) ; `js/comite.js` : « Préparer le comité » (dossier structuré, grille de décision, sensibilité et tornade, vérification, PowerPoint à sections choisies avec graphiques natifs, aperçu) ; `vendor/` : pptxgenjs. |
 | `functions/api/spw/` | Relais Cloudflare vers geoservices.wallonie.be (le SPW ne permet pas l'appel direct depuis un navigateur). |
 | `functions/api/comite.js` | Rédaction des textes du comité par Claude (`claude-opus-5-5`), au format structuré et sourcé ; vérification des chiffres côté serveur. |
 | `supabase/migrations/` | Schéma de la base (PostGIS, comptes, opportunités, bilans, réglementation communale). |
