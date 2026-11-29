@@ -39,7 +39,10 @@ jobs:
           curl -fsSL --retry 3 -o struct10.zip "$S/TF_SOC_POP_STRUCT_$((R-10)).zip"
           # Terrains à bâtir : vue be.STAT (prix moyen au m² par commune)
           curl -fsSL --retry 3 -o terrains.json "https://bestat.statbel.fgov.be/bestat/api/views/fdcf25a8-f329-49a3-bb0d-6744e00cdca2/result/JSON"
-          for z in *.zip; do unzip -oq "$z" -d "x_${z%.zip}"; done
+          for z in *.zip; do
+            if ! unzip -tq "$z" >/dev/null 2>&1; then echo "::error::$z n'est pas une archive"; file "$z"; head -c 600 "$z"; echo; exit 1; fi
+            unzip -oq "$z" -d "x_${z%.zip}"
+          done
           ls -lR /tmp/statbel | grep -Ei 'txt|csv|geojson' | head
       - name: Préparer les fichiers par commune
         run: node --max-old-space-size=6144 scripts/statbel.mjs /tmp/statbel web/data/statbel
