@@ -51,6 +51,8 @@
     <div class="sb-sec">Suivre</div>
     <a class="nl" href="#pipeline" title="Pipeline des opportunités"><svg class="i"><use href="#i-book"/></svg><span class="lbl">Pipeline</span><span class="cnt" id="cntOpp"></span></a>
     <a class="nl" href="#projets" title="Projets"><svg class="i"><use href="#i-brief"/></svg><span class="lbl">Projets</span><span class="cnt" id="cntOp"></span></a>
+    <div class="sb-sec">Ressources</div>
+    <a class="nl" href="#bibliotheque" title="Bibliothèque de ratios sourcés"><svg class="i"><use href="#i-doc"/></svg><span class="lbl">Bibliothèque</span></a>
   </nav>
   <div class="sb-foot">
     <a class="nl" href="#parametres" title="Paramètres"><svg class="i"><use href="#i-set"/></svg><span class="lbl">Paramètres</span></a>
@@ -133,6 +135,7 @@
     </div>
   </div></section>
 
+  <section data-view="bibliotheque"><div class="page" id="bibV"></div></section>
   <section data-view="opportunites"><div class="page" id="oppV"></div></section>
   <section data-view="analyse"><div class="page" id="anaV"></div></section>
   <section data-view="simulateur"><div class="page" id="simu"></div></section>
@@ -573,7 +576,8 @@ function bestOf(p){const S=scenarios(p);return Object.values(S).map(v=>({v,r:bil
 const hypSrc=k=>{const s=store.get('terralis-hyp-src',{})[k];return s&&s.valeur===HYP[k]?`<span class="badge st-ok plain" title="Ajoutée le ${esc(s.date)}">${esc(s.label)}</span>`:'';};
 function hypInputs(keys){return `<div class="hyp">${keys.map(k=>`<div><label for="h-${k}">${HL[k][0]} <span class="faint">&nbsp;${HL[k][1]}</span> ${hypSrc(k)}</label><input id="h-${k}" data-h="${k}" type="number" step="any" value="${PCT.has(k)?+(HYP[k]*100).toFixed(2):HYP[k]}"></div>`).join('')}</div>`;}
 function bindHyp(root,cb){root.querySelectorAll('[data-h]').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.h;const v=parseFloat(inp.value);if(!Number.isFinite(v))return;HYP[k]=PCT.has(k)?v/100:v;store.set('terralis-hyp',HYP);const hs=store.get('terralis-hyp-src',{});if(hs[k]){delete hs[k];store.set('terralis-hyp-src',hs);}cb();});}
-const demoNote=`<div class="alert warn" style="margin-bottom:16px"><span><b>Hypothèses de démonstration.</b> Les coûts et prix par défaut ne sont pas sourcés : remplacez-les par vos ratios dans Paramètres. Ils sont gardés dans ce navigateur.</span></div>`;
+function demoNoteH(){const ks=window.TerralisComite?window.TerralisComite.clesDemo(HYP,null,store.get('terralis-hyp-src',{})):[1];return ks.length?demoNote0:`<div class="alert info" style="margin-bottom:16px"><span>Hypothèses sourcées : chaque valeur cite son origine (Bibliothèque ou Marché).</span></div>`;}
+const demoNote0=`<div class="alert warn" style="margin-bottom:16px"><span><b>Hypothèses de démonstration.</b> Les coûts et prix par défaut ne sont pas sourcés : remplacez-les en appliquant un jeu de ratios sourcés de la <a href="#bibliotheque">Bibliothèque</a>, ou saisissez-les dans Paramètres.</span></div>`;
 
 /* ---------- simulateur et bilan : en-têtes ---------- */
 function simuSeg(cur){return `<div class="seg"><button class="${cur==='simulateur'?'on':''}" onclick="location.hash='simulateur'">Scénarios</button><button class="${cur==='bilan'?'on':''}" onclick="location.hash='bilan'">Bilan promoteur</button></div>`;}
@@ -586,7 +590,7 @@ function siteBanner(){const op=siteOp&&DB.load().operations[siteOp];let h='';
 /* ---------- simulations ---------- */
 function viewSimu(){
  const el=$('#simu');if(needSel(el,'Simulateur et bilan','simuler un projet'))return;const p=curP();
- el.innerHTML=head('Simulateur et bilan',`${siteLabel(p)} · ${m2(Math.round(p.A))} dont ${m2(Math.round(p.A*p.hab))} en zone d'habitat`,simuSeg('simulateur'))+siteBanner()+demoNote+
+ el.innerHTML=head('Simulateur et bilan',`${siteLabel(p)} · ${m2(Math.round(p.A))} dont ${m2(Math.round(p.A*p.hab))} en zone d'habitat`,simuSeg('simulateur'))+siteBanner()+demoNoteH()+
  `<div class="grid2" id="scCards" style="margin-bottom:16px"></div>
  <div class="card"><div class="card-h"><h3>Hypothèses de programme</h3><button class="ghost sm" id="hReset">Valeurs de démonstration</button></div>
   <p class="group-t">A · Maisons</p>${hypInputs(['maisonSBP','maisonLotMin','maisonFacade','ratioHabMaison'])}
@@ -606,7 +610,7 @@ function viewSimu(){
 let curSc='B',curM='ca',dC=0,dP=0;
 function viewBilan(){
  const el=$('#bilanV');if(needSel(el,'Simulateur et bilan','établir son bilan'))return;const p=curP();
- el.innerHTML=head('Simulateur et bilan',`${siteLabel(p)} · ${m2(Math.round(p.A))}, dont ${m2(Math.round(p.A*p.hab))} en zone d'habitat retenus pour le programme`,simuSeg('bilan')+`<button onclick="saveSimTo()">${ic('book')}Enregistrer dans un projet</button><div style="width:min(100%,260px)"><select id="mSel" aria-label="Méthode de calcul">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===curM?'selected':''}>${v}</option>`).join('')}</select></div>`)+demoNote+
+ el.innerHTML=head('Simulateur et bilan',`${siteLabel(p)} · ${m2(Math.round(p.A))}, dont ${m2(Math.round(p.A*p.hab))} en zone d'habitat retenus pour le programme`,simuSeg('bilan')+`<button onclick="saveSimTo()">${ic('book')}Enregistrer dans un projet</button><div style="width:min(100%,260px)"><select id="mSel" aria-label="Méthode de calcul">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===curM?'selected':''}>${v}</option>`).join('')}</select></div>`)+demoNoteH()+
  siteBanner()+`<div class="tabs" id="scTabs" style="margin-bottom:16px"></div>
  <div class="split split-b">
   <div class="stack-v"><div class="hero-price" id="hero"></div><div class="kpis kpi-2" id="bK"></div>
@@ -803,7 +807,7 @@ const OPTAB_ALIAS={foncier:'site',territoire:'marche',concurrence:'marche',faisa
 const PH_ST=[['a_venir','À venir'],['en_cours','En cours'],['bloquee','Bloquée'],['terminee','Terminée']];
 function todo(what,why){return `<div class="card empty">${ic('doc')}<h3>${what}</h3><p>${why}</p><span class="badge st-todo">À développer</span></div>`;}
 // Pastilles de complétude (cahier § 13) : vert = renseigné, orange = partiel ou à confirmer, gris = vide
-function tabDot(op,k,ks){const n=op.negociation||{};const demo=sim=>sim&&window.TerralisComite&&window.TerralisComite.clesDemo(sim.hypotheses||{},sim.scenario).length>0;
+function tabDot(op,k,ks){const n=op.negociation||{};const demo=sim=>sim&&window.TerralisComite&&window.TerralisComite.clesDemo(sim.hypotheses||{},sim.scenario,sim.sources).length>0;
  switch(k){case 'site':return ks.length?['ok','Parcelles renseignées']:['vide','Aucune parcelle'];
   case 'urbanisme':return ks.length?(ks.every(x=>zoneIdx(x)>=0||(DB.parcelle(x)||{}).constats)?['part','Données régionales : à confirmer par la commune']:['vide','Analyse manquante']):['vide','Aucune parcelle'];
   case 'marche':return !ks.length?['vide','Aucune parcelle']:(op.references||[]).length?['ok','Données publiques et références de l\'équipe']:['part','Données publiques automatiques ; aucune référence de l\'équipe'];
@@ -913,7 +917,7 @@ function opHist(op){$('#opBody').innerHTML=`<div class="card"><h3>Historique des
 let site=null,siteOp=null,restored=null;
 function curP(){return site||P[sel];}
 function simSnapshot(){const p=curP();const S=scenarios(p);const sc=S[curSc];const b=bilan(sc,curM,HYP,dC,dP);
- return {scenario:curSc,scenarioNom:sc.nom,methode:curM,dC,dP,hypotheses:Object.assign({},HYP),parcelles:p.keys||[p.k],terrain:`${p.multi>1?p.multi+' parcelles · ':''}${m2(Math.round(p.A))}`,donnees:`SPW, extraction du ${fmtDate(D.m.ex)}`,
+ return {scenario:curSc,scenarioNom:sc.nom,methode:curM,dC,dP,hypotheses:Object.assign({},HYP),sources:Object.fromEntries(Object.entries(store.get('terralis-hyp-src',{})).filter(([k,v])=>v&&v.valeur===HYP[k])),parcelles:p.keys||[p.k],terrain:`${p.multi>1?p.multi+' parcelles · ':''}${m2(Math.round(p.A))}`,donnees:`SPW, extraction du ${fmtDate(D.m.ex)}`,
   programme:{n:sc.n,unit:sc.unit,sbp:Math.round(sc.sbp||0),shab:Math.round(sc.shab||0)},resultat:{ca:b.ca,C:b.C,L:b.L,PR:b.PR,marge:b.marge,acq:b.acq}};}
 window.saveSimTo=()=>{const snap=simSnapshot();const keys=snap.parcelles;
  const go=(opId,label)=>{const s=DB.saveSimulation(opId,Object.assign(snap,{label:label||undefined}));toast(`${s.label} enregistrée dans le projet`);siteOp=opId;viewBilan();};
@@ -936,7 +940,7 @@ function planOf(keys){const sp=sitePOf(keys);if(!sp)return null;const xs=sp.ring
 function comiteInput(t,simId){const d=DB.load();const isOp=t.type==='operation';const o=isOp?d.operations[t.id]:d.opportunites[t.id];if(!o)return null;
  const keys=isOp?DB.operationParcelles(t.id):o.parcelles;const sp=sitePOf(keys);let sim=null;
  if(isOp&&o.simulations.length)sim=o.simulations.find(s=>s.id===simId)||o.simulations[0];
- else if(sp){const be=bestOf(sp);if(be){const k=Object.keys(scenarios(sp)).find(x=>scenarios(sp)[x].nom===be.v.nom);sim={label:'Calcul courant, non enregistré',date:new Date().toISOString(),scenario:k,scenarioNom:be.v.nom,methode:'ca',dC:0,dP:0,hypotheses:Object.assign({},HYP),programme:{n:be.v.n,unit:be.v.unit,sbp:Math.round(be.v.sbp||0),shab:Math.round(be.v.shab||0)},resultat:{ca:be.r.ca,C:be.r.C,L:be.r.L,PR:be.r.PR,marge:be.r.marge,acq:be.r.acq}};}}
+ else if(sp){const be=bestOf(sp);if(be){const k=Object.keys(scenarios(sp)).find(x=>scenarios(sp)[x].nom===be.v.nom);sim={label:'Calcul courant, non enregistré',date:new Date().toISOString(),scenario:k,scenarioNom:be.v.nom,methode:'ca',dC:0,dP:0,hypotheses:Object.assign({},HYP),sources:store.get('terralis-hyp-src',{}),programme:{n:be.v.n,unit:be.v.unit,sbp:Math.round(be.v.sbp||0),shab:Math.round(be.v.shab||0)},resultat:{ca:be.r.ca,C:be.r.C,L:be.r.L,PR:be.r.PR,marge:be.r.marge,acq:be.r.acq}};}}
  let sc=null,scs=null;const ssp=sim&&sim.parcelles&&sim.parcelles.length?sitePOf(sim.parcelles):sp;
  if(sim&&ssp){const S=window.TerralisCalc.scenarios(ssp,sim.hypotheses);sc=S[sim.scenario];scs=Object.fromEntries(Object.entries(S).map(([k,v])=>[k,{nom:v.nom,n:v.n,unit:v.unit,na:v.na,L:v.n?window.TerralisCalc.bilan(v,sim.methode,sim.hypotheses).L:null}]));}
  const n=isOp?o.negociation:{};
@@ -967,7 +971,7 @@ function viewComite(el,t,back){
   <div class="field" style="margin-top:12px"><label for="cmDec">Décision demandée</label><input id="cmDec" value="${esc(d.decision)}"></div>
   <div class="row" style="margin-top:14px"><button id="cmIA">${ic('doc')}Rédiger avec Claude</button><button class="ghost" id="cmAuto">Texte automatique (sans IA)</button><button class="ghost" id="cmSave">${ic('book')}Enregistrer la version</button><button id="cmPptx" ${bloquants||d.alertes.demo?'disabled':''} title="${d.alertes.demo?'Export bloqué : hypothèses de démonstration':bloquants?'Export bloqué : points à corriger':''}">${ic('arrow')}Exporter en PowerPoint</button></div>
   <p class="xs faint" style="margin:10px 0 0">« Rédiger avec Claude » envoie le dossier (sans géométrie ni données personnelles des propriétaires) à l'API d'Anthropic, modèle ${T.MODELE}. Claude n'écrit que les textes ; tout chiffre absent du dossier ou toute source inconnue est signalé et bloque l'export jusqu'à correction.</p><div id="cmMsg"></div></div>
- ${d.alertes.demo?`<div class="alert bad" style="margin-bottom:16px"><span><b>Export bloqué : le bilan repose sur des valeurs de démonstration.</b> ${esc(d.alertes.clesDemo.join(', '))}. Remplacez-les par vos ratios sourcés, puis enregistrez à nouveau la simulation. Vous pouvez préparer et enregistrer les textes en attendant. <a href="#parametres">Corriger les ratios</a></span></div>`:''}
+ ${d.alertes.demo?`<div class="alert bad" style="margin-bottom:16px"><span><b>Export bloqué : le bilan repose sur des valeurs de démonstration.</b> ${esc(d.alertes.clesDemo.join(', '))}. Appliquez un jeu de ratios sourcés, puis enregistrez à nouveau la simulation. Vous pouvez préparer et enregistrer les textes en attendant. <a href="#bibliotheque">Ouvrir la Bibliothèque</a></span></div>`:''}
  ${d.alertes.sansSimulation?`<div class="alert warn" style="margin-bottom:16px"><span>Aucune simulation dans ce dossier : les pages Bilan, Sensibilité et Programme seront vides. ${isOp?'Enregistrez un bilan depuis l\'onglet Faisabilité.':''}</span></div>`:''}
  ${bloquants?`<div class="alert bad" style="margin-bottom:16px"><span><b>${bloquants} point(s) à corriger avant l'export.</b> Modifiez le texte concerné : un texte que vous avez modifié est considéré comme assumé par vous.</span></div>`:''}
  <div class="split"><div class="stack-v"><div class="card"><h3>Textes de la présentation</h3>
@@ -1023,7 +1027,7 @@ function bindBackup(){$('#bExp').onclick=()=>saveFile(`terralis-sauvegarde-${new
 /* ---------- paramètres ---------- */
 function viewSet(){
  const el=$('#setV');
- el.innerHTML=head('Paramètres','Vos hypothèses de calcul et l\'origine des données.',`<button class="ghost" id="hReset2">Valeurs de démonstration</button>`)+demoNote+
+ el.innerHTML=head('Paramètres','Vos hypothèses de calcul et l\'origine des données.',`<button class="ghost" id="hReset2">Valeurs de démonstration</button>`)+demoNoteH()+
  `<div class="card"><h3>Hypothèses financières</h3><p class="small muted">Fiscalité : vérifiez le régime de chaque opération avec votre notaire ou fiscaliste ; l'outil n'applique pas de régime unique.</p>
   <p class="group-t">Prix et coûts</p>${hypInputs(['prixMaison','coutMaison','prixAppart','coutAppart','prixPark','coutPark','prixLot','viabLot','coutVoirie','prixReno','coutReno','coutDemo'])}
   <p class="group-t">Frais d'opération</p>${hypInputs(['hon','etudes','assur','impr','admin','comm','taux','duree','tirage'])}
@@ -1038,13 +1042,42 @@ function viewSet(){
  el.insertAdjacentHTML('beforeend',backupCard());bindBackup();bindHyp(el,()=>{});$('#hReset2').onclick=()=>{HYP=Object.assign({},H0);store.set('terralis-hyp',{});viewSet();toast('Valeurs de démonstration rétablies');};
 }
 
+
+/* ---------- bibliothèque de ratios sourcés (cahier § 11) ----------
+   Un jeu de ratios porte un nom, une source et une date obligatoires. L'appliquer remplace les hypothèses du bilan
+   et inscrit la source à côté de chaque valeur : le bilan n'est plus « démonstration » et l'export de la présentation se débloque. */
+const RGROUPES=[['Prix et coûts',['prixMaison','coutMaison','prixAppart','coutAppart','prixPark','coutPark','prixLot','viabLot','coutVoirie','prixReno','coutReno','coutDemo']],
+ ['Frais de projet',['hon','etudes','assur','impr','admin','comm','taux','duree','tirage']],['Acquisition, fiscalité et marge',['droits','fraisActe','tva','margeCA','margeCout','roe','fondsPropres','margeAbs']]];
+const rFmt=(k,v)=>PCT.has(k)?fmt(v*100,v*100%1?1:0)+' %':fmt(v)+' '+HL[k][1];
+function ratioActif(r){const src=store.get('terralis-hyp-src',{});return Object.entries(r.valeurs).every(([k,v])=>HYP[k]===v&&src[k]&&src[k].valeur===v&&src[k].label.startsWith(r.nom+' ('));}
+function viewBib(){const el=$('#bibV');const L=DB.ratios();
+ el.innerHTML=head('Bibliothèque','Jeux de ratios de coûts et de prix, chacun avec sa source et sa date.',`<button id="rNew">${ic('plus')}Nouveau jeu de ratios</button>`)+
+ `<div class="alert info" style="margin-bottom:16px"><span>Appliquer un jeu remplace les hypothèses du bilan et cite sa source à côté de chaque valeur. Un bilan dont toutes les valeurs sont sourcées n'est plus marqué « démonstration » et la présentation du comité peut être exportée. Enregistrez ensuite la simulation dans le projet.</span></div>`+
+ (L.length?L.map(r=>{const on=ratioActif(r);return `<div class="card" style="margin-bottom:16px"><div class="card-h"><div><h3>${esc(r.nom)}</h3><p class="small muted" style="margin:2px 0 0">Source : ${esc(r.source)} · ${dt(r.date)}${r.note?` · ${esc(r.note)}`:''}</p></div><div class="row">${on?'<span class="badge st-ok">Appliqué au bilan</span>':`<button class="sm" data-ra="${r.id}">Appliquer au bilan</button>`}<button class="ghost sm" data-re="${r.id}">Modifier</button><button class="quiet sm" data-rd="${r.id}" aria-label="Supprimer">${ic('x')}</button></div></div>
+  <div class="rgrid">${Object.entries(r.valeurs).map(([k,v])=>`<div><span class="xs faint">${esc(HL[k][0])}</span><b>${rFmt(k,v)}</b></div>`).join('')}</div></div>`;}).join(''):
+  `<div class="card empty">${ic('book')}<h3>Aucun jeu de ratios</h3><p>Créez un jeu à partir de vos devis, de vos bilans passés ou d'un index publié (ABEX, Statbel…), avec sa source et sa date.</p></div>`);
+ $('#rNew').onclick=()=>ratioForm();
+ el.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>ratioForm(DB.ratios().find(r=>r.id===b.dataset.re)));
+ el.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{const r=DB.ratios().find(x=>x.id===b.dataset.rd);const d=dialog('Supprimer le jeu de ratios',`<p class="small">Supprimer « ${esc(r.nom)} » ? Les simulations déjà enregistrées gardent leurs valeurs et leur source.</p>`,`<button value="ok" id="rdOk">Supprimer</button>`);d.querySelector('#rdOk').onclick=()=>{DB.deleteRatios(r.id);viewBib();};});
+ el.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{const r=DB.ratios().find(x=>x.id===b.dataset.ra);applyRatios(r);viewBib();toast(`« ${r.nom} » appliqué au bilan`);});}
+function applyRatios(r){for(const [k,v] of Object.entries(r.valeurs))setHyp(k,v,`${r.nom} (${r.source}, ${fmtDate(r.date)})`);}
+function ratioForm(r){const edit=!!r;r=r||{nom:'',source:'',date:new Date().toISOString().slice(0,10),note:'',valeurs:Object.fromEntries(RGROUPES.flatMap(g=>g[1]).map(k=>[k,HYP[k]]))};
+ const inp=k=>`<div><label for="rv-${k}">${HL[k][0]} <span class="faint">${HL[k][1]}</span></label><input id="rv-${k}" data-rv="${k}" type="number" step="any" value="${k in r.valeurs?(PCT.has(k)?+(r.valeurs[k]*100).toFixed(3):r.valeurs[k]):''}" placeholder="non repris"></div>`;
+ const d=dialog(edit?'Modifier le jeu de ratios':'Nouveau jeu de ratios',`<div class="grid2" style="gap:10px"><div class="field"><label for="rN">Nom *</label><input id="rN" value="${esc(r.nom)}" placeholder="Ex. Coûts 2026, appartements Namur"></div><div class="field"><label for="rS">Source *</label><input id="rS" value="${esc(r.source)}" placeholder="Ex. Devis entreprise X, bilan projet Y, index ABEX"></div>
+  <div class="field"><label for="rD">Date de la source *</label><input id="rD" type="date" value="${esc(r.date)}"></div><div class="field"><label for="rNo">Note</label><input id="rNo" value="${esc(r.note||'')}"></div></div>
+  <p class="xs faint">Valeurs préremplies avec les hypothèses actuelles. Videz un champ pour ne pas le reprendre dans ce jeu.</p>${RGROUPES.map(([t,ks])=>`<p class="group-t">${t}</p><div class="hyp">${ks.map(inp).join('')}</div>`).join('')}`,`<button value="ok" id="rOk">Enregistrer</button>`);
+ d.querySelector('.dlg').classList.add('wide');
+ d.querySelector('#rOk').onclick=e=>{const q=x=>d.querySelector(x).value.trim();const miss=['#rN','#rS','#rD'].find(x=>!q(x));if(miss){e.preventDefault();d.querySelector(miss).setCustomValidity('Obligatoire');d.querySelector(miss).reportValidity();d.querySelector(miss).oninput=ev=>ev.target.setCustomValidity('');return;}
+  const valeurs={};d.querySelectorAll('[data-rv]').forEach(i=>{const v=parseFloat(i.value);if(Number.isFinite(v))valeurs[i.dataset.rv]=PCT.has(i.dataset.rv)?v/100:v;});
+  DB.saveRatios({id:edit?r.id:undefined,nom:q('#rN'),source:q('#rS'),date:q('#rD'),note:q('#rNo'),valeurs});viewBib();};}
+
 /* ---------- routeur ---------- */
-const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Pipeline',opp:'Opportunité',operations:'Projets',op:'Projet',analyse:'Analyse rapide',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres'};
+const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Pipeline',opp:'Opportunité',operations:'Projets',op:'Projet',analyse:'Analyse rapide',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres',bibliotheque:'Bibliothèque'};
 const ALIAS={accueil:'tableau','tableau-de-bord':'tableau',prospection:'carte',parcelle:'analyse',donnees:'parametres'};
 // Adresses du cahier des charges : #pipeline/{id}, #projets/{id}/{onglet}, #parcelles/{capakey}
 function canon(parts){const [h,...r]=parts;if(h==='pipeline')return r.length?['opp',...r]:['opportunites'];if(h==='projets')return r.length?['op',...r]:['operations'];
  if(h==='parcelles'){if(!r.length)return ['opportunites'];const k=r.join('/');const i=zoneIdx(k);if(i>=0){pick(i);anaMode='zone';}else{anaMode='live';liveQ=k;}return ['analyse'];}return parts;}
-const VIEWS={tableau:viewDash,carte:a=>{if(a[0]==='zone'||a[0]==='wallonie')MODE=a[0]==='zone'?'zone':'wal';setMode(MODE);},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet};
+const VIEWS={tableau:viewDash,carte:a=>{if(a[0]==='zone'||a[0]==='wallonie')MODE=a[0]==='zone'?'zone':'wal';setMode(MODE);},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet,bibliotheque:viewBib};
 const SECTION={opp:'opportunites',op:'operations',simulateur:'simulateur'};
 const NAVK={tableau:'tableau-de-bord',carte:'prospection',opportunites:'pipeline',opp:'pipeline',operations:'projets',op:'projets',simulateur:'bilan'};
 function counts(){const d=DB.load();const a=Object.keys(d.opportunites).length,b=Object.keys(d.operations).length;$('#cntOpp').textContent=a||'';$('#cntOp').textContent=b||'';}

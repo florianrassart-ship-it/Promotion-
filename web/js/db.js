@@ -291,10 +291,19 @@
     persist('Présentation comité enregistrée', `${o.nom} : ${x.label}`, t.type === 'operation' ? { operation: t.id } : { opportunite: t.id }); return x;
   }
   function comites(t) { const o = comiteTarget(t); return (o && o.comites) || []; }
+  /* bibliothèque de ratios sourcés (cahier § 11) */
+  function ratios() { const d = load(); d.ratios = d.ratios || {}; return Object.values(d.ratios).sort((a, b) => b.maj.localeCompare(a.maj)); }
+  function saveRatios(r) {
+    if (!r.nom || !r.source || !r.date) throw new Error('Nom, source et date sont obligatoires');
+    const d = load(); d.ratios = d.ratios || {}; const id = r.id || uid('r');
+    const x = Object.assign({}, d.ratios[id] || { cree: now() }, clone(r), { id, maj: now() }); d.ratios[id] = x;
+    persist(r.id ? 'Jeu de ratios modifié' : 'Jeu de ratios créé', x.nom); return x;
+  }
+  function deleteRatios(id) { const d = load(); const x = (d.ratios || {})[id]; if (!x) return; delete d.ratios[id]; persist('Jeu de ratios supprimé', x.nom); }
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,

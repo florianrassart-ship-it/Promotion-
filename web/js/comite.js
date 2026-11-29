@@ -19,9 +19,10 @@
   };
   const DEMO_FRAIS = ['hon', 'etudes', 'assur', 'impr', 'admin', 'comm', 'taux', 'duree'];
   // Clés qui pèsent sur le bilan du scénario et qui ont encore leur valeur de démonstration (H0).
-  function clesDemo(h, sc) {
+  // Une valeur égale à la démonstration n'est plus « démo » si une source la couvre (bibliothèque de ratios, Statbel…).
+  function clesDemo(h, sc, srcs) {
     const ks = [...(DEMO_SC[sc] || Object.values(DEMO_SC).flat()), ...DEMO_FRAIS];
-    return [...new Set(ks)].filter(k => h && h[k] === C.H0[k]);
+    return [...new Set(ks)].filter(k => h && h[k] === C.H0[k] && !(srcs && srcs[k] && srcs[k].valeur === h[k]));
   }
 
   /* ---------- 1. dossier structuré ---------- */
@@ -81,9 +82,10 @@
 
     const sim = input.simulation || null;
     const h = sim ? sim.hypotheses : null;
-    const demo = sim ? clesDemo(h, sim.scenario) : [];
+    const demo = sim ? clesDemo(h, sim.scenario, sim.sources) : [];
+    const srcLabels = sim && sim.sources ? [...new Set(Object.entries(sim.sources).filter(([k, v]) => v && v.valeur === h[k]).map(([, v]) => v.label))] : [];
     const sCalc = sim ? S(`Bilan Terralis « ${sim.label} » (${C.METHODS[sim.methode] || sim.methode})`, sim.date, null, 'calcul') : null;
-    const sHyp = sim ? S(demo.length ? 'Hypothèses du bilan : valeurs de démonstration non sourcées' : 'Hypothèses du bilan saisies par l\'utilisateur', sim.date, null, demo.length ? 'demo' : 'saisie') : null;
+    const sHyp = sim ? S(demo.length ? 'Hypothèses du bilan : valeurs de démonstration non sourcées' : srcLabels.length ? `Hypothèses du bilan : ${srcLabels.slice(0, 3).join(' ; ')}${srcLabels.length > 3 ? '…' : ''}` : 'Hypothèses du bilan saisies par l\'utilisateur', sim.date, null, demo.length ? 'demo' : 'saisie') : null;
     const n = input.negociation || {};
     const sNego = S('Dossier Terralis : négociation (saisie utilisateur)', input.date, null, 'saisie');
     const sPlan = S('Dossier Terralis : phases, tâches et notes (saisie utilisateur)', input.date, null, 'saisie');
