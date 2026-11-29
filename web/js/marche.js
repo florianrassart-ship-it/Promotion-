@@ -319,6 +319,8 @@ export async function render(el, ctx) {
 
   /* 1. démographie, à plusieurs échelles (commune, rayons, province, Wallonie) */
   const E = ECH.ok ? ECH.v : null;
+  const pxR = sb ? resumePrix(sb.prix || []) : {};
+  const SNAP = E ? instantane(E, pxR, loc, [srcOf(E.sources, 'structure'), E.men && { ...WS_SRC('menages'), periode: String(E.men.an) }, E.typ && { ...WS_SRC('types'), periode: String(E.typ.an) }, E.rev && { ...WS_SRC('revenus'), periode: `revenus ${E.rev.an}` }, E.limites], srcOf(S, 'prix')) : null;
   const sect = sb ? secteurDe(loc.x, loc.y, sb.secteurs) : null;
   const rangs = sb && sect && sect.revenus && sect.revenus[0] ? (() => { const a = sect.revenus[0].annee; const l = sb.secteurs.map(s => (s.revenus || []).find(r => r.annee === a)).filter(r => r && r.median != null).map(r => r.median).sort((x, y) => y - x); return { rang: l.indexOf(sect.revenus[0].median) + 1, n: l.length }; })() : null;
   const pc = v => v == null ? '—' : fmt(v, 1) + ' %';
@@ -336,7 +338,8 @@ export async function render(el, ctx) {
     ${E.rev ? ligne(`Revenu médian par déclaration (revenus ${E.rev.an})`, c => c.rev.officiel != null ? eur(c.rev.officiel) : c.rev.min != null && c.rev.min === c.rev.max ? eur(c.rev.min) : c.rev.min != null ? `<span class="small">${eur(c.rev.min)} à ${eur(c.rev.max)}</span><div class="xs faint">écart entre communes</div>` : '—') : ''}
    </tbody></table></div>
    <p class="xs faint" style="margin:6px 0 0">Rayons mesurés depuis le centre des parcelles : une commune est comprise dès que son territoire touche le cercle (limites SPW). Les totaux et parts des zones additionnent les communes (calcul Terralis) ; un revenu médian ne s'additionne pas, d'où l'écart entre communes.</p>
-   ${src(srcOf(E.sources, 'structure'))}${E.men ? src({ ...WS_SRC('menages'), periode: String(E.men.an) }) : ko('IWEPS, ménages', E.menErr)}${E.typ ? src({ ...WS_SRC('types'), periode: String(E.typ.an) }) : ''}${E.rev ? src({ ...WS_SRC('revenus'), periode: `revenus ${E.rev.an}` }) : ''}${src(E.limites)}`
+   ${src(srcOf(E.sources, 'structure'))}${E.men ? src({ ...WS_SRC('menages'), periode: String(E.men.an) }) : ko('IWEPS, ménages', E.menErr)}${E.typ ? src({ ...WS_SRC('types'), periode: String(E.typ.an) }) : ''}${E.rev ? src({ ...WS_SRC('revenus'), periode: `revenus ${E.rev.an}` }) : ''}${src(E.limites)}
+   ${htmlGraphiques(SNAP)}`
      : ko('Démographie', ECH.e)}
    <h4 style="margin:16px 0 6px">Secteur statistique du projet</h4>
    ${sect ? `<table class="kv"><tr><th>Secteur</th><td>${esc(sect.nom || '')} <span class="xs faint">${esc(sect.code)}</span></td></tr><tr><th>Population</th><td class="n">${nb(sect.population)}${sect.ha ? ` <span class="xs faint">${fmt(sect.population / sect.ha * 100)} hab./km² (calcul Terralis)</span>` : ''}</td></tr>
@@ -410,6 +413,16 @@ export async function render(el, ctx) {
   el.querySelectorAll('[data-addavis]').forEach(b => b.onclick = () => { const a = AV.v.items[+b.dataset.addavis];
     addRef(ctx, { programme: a.titre, adresse: a.adresse.slice(0, 200), type: 'Projet concurrent', prixM2: null, date: a.date, source: 'Avis communal', statut: a.statut, detail: a.programme.join(', '), lien: a.lien, commune: loc.commune, ins: loc.ins }); });
   bindRefs(el, ctx, loc);
+  // Instantané pour la présentation du comité (enregistré seulement s'il a changé, pour ne pas encombrer l'historique)
+  try {
+    const lignes = SNAP ? SNAP.prix : Object.entries(pxR).map(([k, v]) => v.annuel && { type: k, lib: TYPES[k], ...v.annuel }).filter(Boolean);
+    const C = pourComite({ snap: SNAP, ech: ECH.ok ? null : String(ECH.e), prix: SB.ok ? { lignes, source: srcSB('prix') && { ...srcSB('prix'), url: srcSB('prix').url } } : { erreur: String(SB.e) }, avis: AV.ok ? AV.v : null, lot: LOT.ok ? LOT.v : null, pu: PU.ok ? PU.v : null, peb: PEB.ok ? PEB.v : null, loc });
+    const sans = o => JSON.stringify(o, (k, v) => (k === 'date' && typeof v === 'string' && v.length === 10 && v === C.date ? undefined : v));
+    const cur = (ctx.DB.load().operations[op.id] || {}).marche;
+    // une panne passagère ne remplace pas un bloc déjà obtenu : on garde le précédent, avec ses propres dates de consultation
+    if (cur && cur.ins === C.ins) C.blocs = C.blocs.map(b => { const o = b.indisponible && (cur.blocs || []).find(x => x.id === b.id && !x.indisponible); return o ? { ...o, conserve: `${b.indisponible} : chiffres de la consultation précédente` } : b; });
+    if (!cur || sans(cur) !== sans(C)) ctx.DB.updateOperation(op.id, { marche: C }, 'données publiques du marché actualisées pour le comité');
+  } catch (e) { console.warn('Instantané comité non enregistré', e); }
 }
 
 /* ---------- références de l'entreprise (cahier § 9.3), saisies par l'équipe ---------- */
@@ -435,4 +448,115 @@ function bindRefs(el, ctx, loc) {
   el.querySelectorAll('[data-refdel]').forEach(b => b.onclick = () => { const op = ctx.DB.load().operations[ctx.op.id]; ctx.DB.updateOperation(op.id, { references: (op.references || []).filter(r => r.id !== b.dataset.refdel) }, 'référence retirée'); ctx.viewOp(op.id, 'marche'); });
   el.querySelectorAll('[data-refhyp]').forEach(b => b.onclick = () => { const r = (ctx.DB.load().operations[ctx.op.id].references || []).find(x => x.id === b.dataset.refhyp); if (!r) return;
     const [y, mo] = String(r.date || '').split('-'); ctx.setHyp(HYP_DE_TYPE[r.type], r.prixM2, `Référence interne, ${mo || '??'}/${y || '????'} (${r.programme}, ${r.source.toLowerCase()})`); ctx.toast('Hypothèse enregistrée avec sa source'); });
+}
+
+/* ---------- graphiques de la démographie (onglet et présentation du comité) ---------- */
+// Instantané sourcé des chiffres affichés, enregistré dans le projet (op.marche) pour que le dossier du comité
+// reprenne exactement les mêmes valeurs, avec leurs sources et leurs années.
+export const COULEURS_ECHELLES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac']; // ordre fixe, validé daltonisme
+export function instantane(E, px, loc, sources, prixSource) {
+  const r1 = v => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
+  return {
+    date: new Date().toISOString().slice(0, 10), commune: loc.commune, ins: loc.ins, rayon2: E.rayon2, an: E.an, an0: E.an0 === E.an ? null : E.an0,
+    ages: E.ages, periodes: { menages: E.men ? E.men.an : null, types: E.typ ? E.typ.an : null, revenus: E.rev ? E.rev.an : null },
+    echelles: E.echelles.map(c => ({
+      lib: c.lib, k: c.k || null, n: c.ins.length, total: c.pop.total || null, evol: c.pop.evol == null ? null : Math.round(c.pop.evol * 1000) / 1000,
+      ages: c.pop.total ? Object.fromEntries(E.ages.map(a => [a, r1(c.pop.ages[a] / c.pop.total * 100)])) : null,
+      menages: (c.men && c.men.menages) || null, taille: c.men && c.men.menages ? Math.round(c.men.personnes / c.men.menages * 100) / 100 : null,
+      isoles: c.typ ? r1(c.typ.isoles) : null, enfants: c.typ ? r1(c.typ.enfants) : null,
+      rev: c.rev && c.rev.officiel != null ? { officiel: c.rev.officiel } : c.rev && c.rev.min != null ? { min: c.rev.min, max: c.rev.max } : null,
+    })),
+    sources: sources.filter(Boolean).map(s => ({ titre: s.titre, url: s.url || null, periode: s.periode || null })),
+    prix: Object.entries(px || {}).map(([k, v]) => v.annuel && { type: k, lib: TYPES[k], annee: v.annuel.annee, n: v.annuel.n, p25: v.annuel.p25, p50: v.annuel.p50, p75: v.annuel.p75, faible: !!v.annuel.faible }).filter(Boolean),
+    prixSource: prixSource ? { titre: prixSource.titre, url: prixSource.url || null, periode: prixSource.periode || null } : null,
+  };
+}
+const xmlEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nf = (v, d = 0) => (+v).toLocaleString('fr-BE', { maximumFractionDigits: d, minimumFractionDigits: d });
+// Barres verticales groupées (une couleur par série, ordre fixe), en SVG autonome. Une barre « plage » [min, max] est possible.
+export function svgBarres({ categories, series, unite = '', dec = 0, zero = true }) {
+  const W = 640, H = 230, L = 52, R = 8, T = 18, B = 40;
+  const vals = series.flatMap(s => s.valeurs.flatMap(v => (Array.isArray(v) ? v : [v]))).filter(v => v != null);
+  if (!vals.length) return '';
+  let lo = zero ? Math.min(0, ...vals) : Math.min(...vals), hi = Math.max(0, ...vals);
+  const step = (() => { const raw = (hi - lo) / 4 || 1, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw); })();
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step || step;
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const gw = (W - L - R) / categories.length, ns = series.length, gap = 2, bw = Math.max(4, Math.min(28, (gw * 0.78 - gap * (ns - 1)) / ns));
+  let g = '';
+  for (let t = lo; t <= hi + 1e-9; t += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" stroke-opacity="${t === 0 ? 0.35 : 0.1}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".65">${nf(t, step < 1 ? 1 : 0)}${unite === ' %' ? ' %' : ''}</text>`;
+  categories.forEach((c, i) => {
+    const x0 = L + i * gw + (gw - (ns * bw + gap * (ns - 1))) / 2;
+    series.forEach((s, j) => {
+      const v = s.valeurs[i]; if (v == null) return;
+      const [a, b] = Array.isArray(v) ? v : [0, v], ya = y(Math.max(a, b)), yb = y(Math.min(a, b)), h = Math.max(1, yb - ya), x = x0 + j * (bw + gap);
+      const tip = `${s.nom ? s.nom + ' · ' : ''}${c} : ${Array.isArray(v) ? `${nf(a, dec)} à ${nf(b, dec)}${unite} (écart entre communes)` : nf(v, dec) + unite}`;
+      g += `<g><title>${xmlEsc(tip)}</title><rect x="${x}" y="${ya}" width="${bw}" height="${h}" rx="${Math.min(4, bw / 2)}" fill="${s.couleur}"${Array.isArray(v) ? ' fill-opacity=".45" stroke="' + s.couleur + '" stroke-width="1.5"' : ''}/></g>`;
+      if (ns === 1) g += `<text x="${x + bw / 2}" y="${ya - 4}" text-anchor="middle" font-size="11" fill="currentColor">${Array.isArray(v) ? '' : nf(v, dec) + (unite === ' %' ? ' %' : '')}</text>`;
+    });
+    const lbl = String(c), lines = lbl.length > 16 ? [lbl.slice(0, lbl.lastIndexOf(' ', 16) > 0 ? lbl.lastIndexOf(' ', 16) : 16), lbl.slice(lbl.lastIndexOf(' ', 16) > 0 ? lbl.lastIndexOf(' ', 16) + 1 : 16)] : [lbl];
+    g += `<text x="${L + i * gw + gw / 2}" y="${H - B + 15}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".8">${lines.map((t, k) => `<tspan x="${L + i * gw + gw / 2}" dy="${k ? 13 : 0}">${xmlEsc(t.slice(0, 22))}</tspan>`).join('')}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto;display:block;color:var(--ink,#1F2D3D)" font-family="inherit">${g}</svg>`;
+}
+const legende = series => series.length < 2 ? '' : `<div class="xs" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 2px">${series.map(s => `<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:${s.couleur};display:inline-block"></i>${xmlEsc(s.nom)}</span>`).join('')}</div>`;
+// Définitions des graphiques, communes à l'onglet (SVG) et au PowerPoint (graphiques natifs, modifiables).
+export function graphiquesDemo(snap) {
+  if (!snap || !snap.echelles) return [];
+  const E = snap.echelles, libs = E.map(e => e.lib), out = [];
+  const ser = (f) => E.map((e, i) => ({ nom: e.lib, couleur: COULEURS_ECHELLES[i], valeurs: [] })).map((s, i) => ({ ...s, valeurs: f(E[i]) }));
+  if (E.some(e => e.ages)) out.push({ id: 'ages', titre: `Structure par âge au 1er janvier ${snap.an}`, sousTitre: 'Part de chaque classe d\'âge dans la population, en %', unite: ' %', dec: 1, categories: snap.ages.map(a => a.endsWith('+') ? a.slice(0, -1) + ' ans et +' : a + ' ans'), series: ser(e => snap.ages.map(a => e.ages ? e.ages[a] : null)) });
+  if (snap.an0 && E.some(e => e.evol != null)) out.push({ id: 'evol', titre: `Évolution de la population de ${snap.an0} à ${snap.an}`, sousTitre: 'En %, calcul Terralis', unite: ' %', dec: 1, categories: libs, series: [{ nom: '', couleur: COULEURS_ECHELLES[0], valeurs: E.map(e => e.evol == null ? null : Math.round(e.evol * 1000) / 10) }] });
+  if (E.some(e => e.isoles != null || e.enfants != null)) out.push({ id: 'menages', titre: `Types de ménages (${snap.periodes.types})`, sousTitre: 'Part des ménages privés, en %, pondérée par le nombre de ménages de chaque commune', unite: ' %', dec: 1, categories: libs, series: [{ nom: 'Personnes isolées', couleur: COULEURS_ECHELLES[0], valeurs: E.map(e => e.isoles) }, { nom: 'Ménages avec enfant(s)', couleur: COULEURS_ECHELLES[1], valeurs: E.map(e => e.enfants) }] });
+  if (E.some(e => e.taille != null)) out.push({ id: 'taille', titre: `Taille moyenne des ménages (${snap.periodes.menages})`, sousTitre: 'Personnes par ménage privé', unite: '', dec: 2, zero: true, categories: libs, series: [{ nom: '', couleur: COULEURS_ECHELLES[0], valeurs: E.map(e => e.taille) }] });
+  if (E.some(e => e.rev)) out.push({ id: 'revenus', titre: `Revenu médian par déclaration (revenus ${snap.periodes.revenus})`, sousTitre: 'En euros ; pour les zones, écart entre la commune la plus basse et la plus haute (barre claire)', unite: ' €', dec: 0, categories: libs, series: [{ nom: '', couleur: COULEURS_ECHELLES[0], valeurs: E.map(e => !e.rev ? null : e.rev.officiel != null ? e.rev.officiel : e.rev.min === e.rev.max ? e.rev.min : [e.rev.min, e.rev.max]) }] });
+  return out;
+}
+export function htmlGraphiques(snap) {
+  const G = graphiquesDemo(snap); if (!G.length) return '';
+  return `<h4 style="margin:16px 0 6px">Graphiques <span class="xs faint">repris dans la présentation du comité</span></h4><div class="grid2 mk-graphs">${G.map(c => `<figure style="margin:0;min-width:0" data-graph="${c.id}"><figcaption class="small" style="font-weight:600">${xmlEsc(c.titre)}</figcaption><div class="xs faint">${xmlEsc(c.sousTitre)}</div>${legende(c.series)}${svgBarres(c)}</figure>`).join('')}</div>`;
+}
+
+// Bloc sérialisable lu par « Préparer le comité » (op.marche) : faits chiffrés, graphiques et listes, chacun avec sa source.
+// Rien n'est estimé ; une source indisponible donne un bloc { indisponible: 'raison' }.
+const srcC = (s, date) => s && { libelle: s.periode ? `${s.titre} (${s.periode})` : s.titre, url: s.url || s.page || null, date: s.date || date };
+export function pourComite({ snap, ech, prix, avis, lot, pu, peb, loc, date = today() }) {
+  const eurT = v => nf(v) + ' €', blocs = [];
+  if (snap) {
+    const S = snap.sources, by = re => S.find(s => re.test(s.titre)), sPop = srcC(by(/population|structure|TF_SOC/i) || S[0], date), sMen = srcC(by(/ménages privés/i), date), sTyp = srcC(by(/types de ménages/i), date), sRev = srcC(by(/revenus/i), date), sLim = srcC(by(/limites/i), date);
+    const c = snap.echelles[0], faits = [], put = (cle, libelle, valeur, affiche, source) => { if (valeur != null && Number.isFinite(+valeur)) faits.push({ cle, libelle, valeur: +valeur, affiche, source }); };
+    put('population', `Population de ${snap.commune} au 1er janvier ${snap.an}`, c.total, nf(c.total), sPop);
+    if (snap.an0) put('evolPopulation', `Évolution de la population de ${snap.commune} depuis ${snap.an0}`, c.evol, pctTxt(c.evol), { ...sPop, libelle: sPop.libelle + ', calcul Terralis' });
+    snap.echelles.slice(1).forEach((e, i) => put('population_' + (e.k || ['rayon5', 'rayon2'][i] || i), `Population, ${e.lib.toLowerCase().startsWith('communes') ? e.lib.toLowerCase() : e.lib} (${e.n} communes)`, e.total, nf(e.total), sPop));
+    put('menages', `Ménages privés à ${snap.commune} (${snap.periodes.menages})`, c.menages, nf(c.menages), sMen);
+    put('tailleMenages', `Taille moyenne des ménages à ${snap.commune}`, c.taille, nf(c.taille, 2), sMen);
+    put('isoles', `Personnes isolées parmi les ménages à ${snap.commune} (${snap.periodes.types})`, c.isoles, nf(c.isoles, 1) + ' %', sTyp);
+    if (c.rev && c.rev.officiel != null) put('revenuMedian', `Revenu médian par déclaration à ${snap.commune} (revenus ${snap.periodes.revenus})`, c.rev.officiel, eurT(c.rev.officiel), sRev);
+    const srcOfG = { ages: sPop, evol: sPop, menages: sTyp, taille: sMen, revenus: sRev };
+    const graphiques = graphiquesDemo(snap).map(g => ({
+      id: g.id, titre: g.titre, type: 'bar', unite: g.unite.trim(), categories: g.categories,
+      series: g.series.map(s => ({ nom: s.nom || g.titre, valeurs: s.valeurs.map(v => (Array.isArray(v) ? null : v)) })),
+      source: srcOfG[g.id], note: [g.sousTitre, g.id === 'revenus' ? snap.echelles.filter(e => e.rev && e.rev.min != null && e.rev.min !== e.rev.max).map(e => `${e.lib} : ${eurT(e.rev.min)} à ${eurT(e.rev.max)} selon la commune`).join(' ; ') : '', g.id !== 'ages' || snap.echelles.length < 2 ? '' : `Zones : communes dont le territoire touche le cercle autour du centre des parcelles (${sLim ? sLim.libelle : 'limites SPW'})`].filter(Boolean).join('. '),
+    }));
+    blocs.push({ id: 'demographie', titre: 'Démographie et territoire', faits, graphiques, liste: [] });
+  } else blocs.push({ id: 'demographie', titre: 'Démographie et territoire', indisponible: ech || 'données non chargées' });
+  if (prix && prix.lignes && prix.lignes.length) {
+    const sP = srcC(prix.source, date), L = prix.lignes;
+    blocs.push({ id: 'prix', titre: 'Prix de transaction', faits: L.map(r => ({ cle: 'prix_' + r.type, libelle: `Prix médian, ${r.lib.toLowerCase()} à ${loc.commune} (${r.annee}, ${r.n} ventes${r.faible ? ', échantillon faible' : ''})`, valeur: r.p50, affiche: eurT(r.p50), source: sP })),
+      graphiques: [{ id: 'prix', titre: `Prix de transaction à ${loc.commune} (${[...new Set(L.map(r => r.annee))].join(', ')})`, type: 'bar', unite: '€', categories: L.map(r => r.lib), series: [{ nom: '1er quartile', valeurs: L.map(r => r.p25) }, { nom: 'Médiane', valeurs: L.map(r => r.p50) }, { nom: '3e quartile', valeurs: L.map(r => r.p75) }], source: sP, note: 'Prix réellement payés dans les actes, biens existants et neufs confondus, par logement entier : ni prix affichés, ni estimations.' + (L.some(r => r.faible) ? ` Échantillon faible (moins de ${SEUIL_FAIBLE} ventes) : ${L.filter(r => r.faible).map(r => r.lib.toLowerCase()).join(', ')}.` : '') }],
+      liste: [] });
+  } else blocs.push({ id: 'prix', titre: 'Prix de transaction', indisponible: (prix && prix.erreur) || 'aucune vente publiée pour cette commune' });
+  const liste = [], faitsC = [], grC = [];
+  if (avis && avis.items) avis.items.slice(0, 15).forEach(a => liste.push({ texte: `${a.titre}${a.programme.length ? ' : ' + a.programme.join(', ') : ''}${a.adresse ? ' (' + a.adresse.slice(0, 120) + ')' : ''}`, statut: a.statut, date: a.date, source: srcC(avis.source, date) }));
+  if (lot && lot.items) lot.items.slice(0, 10).forEach(l => liste.push({ texte: `Permis d'urbanisation ${l.ref || l.code}${l.distance != null ? ` à ${nf(l.distance)} m` : ''}`, statut: l.statut || l.decision || '', date: l.date, source: srcC(lot.source, date) }));
+  if (pu && pu.items) pu.items.slice(0, 8).forEach(p => liste.push({ texte: `Permis unique à volet commercial : ${p.nom}${p.adresse ? ' (' + p.adresse + ')' : ''}`, statut: p.avis ? 'Avis ' + p.avis.toLowerCase() : '', date: p.date, source: srcC(pu.source, date) }));
+  if (peb && peb.par) {
+    const ys = Object.keys(peb.par).sort().slice(-6), sPeb = srcC(peb.source, date), ty = [...new Set(ys.flatMap(y => Object.keys(peb.par[y])))];
+    if (ys.length) grC.push({ id: 'peb', titre: `Logements neufs certifiés PEB à ${loc.commune}`, type: 'bar', unite: 'logements', categories: ys, series: ty.map(t => ({ nom: t, valeurs: ys.map(y => peb.par[y][t] || 0) })), source: sPeb, note: 'Un certificat PEB est établi à la réception de chaque logement neuf : c\'est la production livrée, pas les projets à venir.' + (ys.includes(String(new Date().getFullYear())) ? ' Année en cours incomplète.' : '') });
+    const y0 = ys.filter(y => +y < new Date().getFullYear()).pop();
+    if (y0) { const n = Object.values(peb.par[y0]).reduce((a, b) => a + b, 0); faitsC.push({ cle: 'pebNeufs', libelle: `Logements neufs certifiés à ${loc.commune} en ${y0}`, valeur: n, affiche: nf(n), source: sPeb }); }
+  }
+  if (avis || lot || pu || peb) blocs.push({ id: 'concurrence', titre: 'Concurrence et projets proches', faits: faitsC, graphiques: grC, liste, note: avis && !avis.couverte ? `${loc.commune} ne publie pas ses avis d'enquête par iMio : liste incomplète, à compléter par les références de l'équipe.` : '' });
+  else blocs.push({ id: 'concurrence', titre: 'Concurrence et projets proches', indisponible: 'sources indisponibles' });
+  return { date, commune: loc.commune, ins: loc.ins, blocs };
 }
