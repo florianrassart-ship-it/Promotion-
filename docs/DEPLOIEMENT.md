@@ -41,8 +41,17 @@ Sans ces réglages, l'outil fonctionne avec le texte automatique (sans IA) et af
 ## 2. La base de données (Supabase), quand on branchera les comptes
 
 1. Crée un projet gratuit sur https://supabase.com (région Europe, par exemple Francfort).
-2. **SQL Editor** → colle puis exécute, dans l'ordre, `supabase/migrations/0001_socle.sql`, `0002_dossiers.sql` et `0003_presentations.sql`.
-3. Communique l'URL du projet et la clé publique `anon` (jamais la clé `service_role`).
+2. **SQL Editor** → colle puis exécute, dans l'ordre, `supabase/migrations/0001_socle.sql`, `0002_dossiers.sql`, `0003_presentations.sql` et `0004_espace.sql`.
+3. **Authentication → Sign In / Providers** : laisse « Email » activé (confirmation par e-mail conseillée).
+4. Dans Terralis : **Paramètres → Base en ligne et comptes**, colle l'adresse du projet (`https://xxxx.supabase.co`) et la clé publique `anon`
+   (jamais la clé `service_role`). Crée ton compte, puis ta société : le premier envoi y copie les dossiers de ton navigateur.
+5. Tes collègues créent leur compte ; pour les ajouter à la société, insère une ligne dans la table `membres`
+   (rôle `membre`, ou `lecture` pour un accès en lecture seule). L'écran d'invitation viendra ensuite.
+
+Ce que la base en ligne couvre aujourd'hui : comptes, société, espace de travail partagé et versionné (deux enregistrements
+concurrents ne s'écrasent pas : le second est refusé et l'outil propose de recharger). Les photos restent pour l'instant
+dans le navigateur de chaque utilisateur : le bucket privé `fichiers` est créé par la migration 0004, l'envoi des photos
+vers ce bucket est la prochaine étape.
 
 Limites de l'offre gratuite à vérifier à l'inscription : taille de base limitée (de l'ordre de 500 Mo),
 mise en pause après une semaine sans activité.

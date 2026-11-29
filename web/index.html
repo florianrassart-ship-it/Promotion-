@@ -1268,6 +1268,33 @@ async function comiteExport(d,tx,v){if(d&&d.alertes&&d.alertes.demo){toast('Expo
  const name=`Comite - ${d.nom.replace(/[\\/:*?"<>|]/g,'-')} - ${v?v.label:'brouillon'}.pptx`;
  const blob=await pres.write({outputType:'blob'});if(await saveFile(name,blob))toast('PowerPoint exporté'+(v?` (${v.label})`:''));}catch(e){toast('Export impossible : '+(e.message||e));}}
 /* ---------- sauvegarde : export / import ---------- */
+/* ---------- Base en ligne (Supabase, migration 0004) ---------- */
+let CL=null,CLc=null,CLs=null;
+async function cloudStart(){const cfg=store.get('terralis-cloud',null),org=store.get('terralis-cloud-org',null);if(!cfg||!org||!store.get('terralis-cloud-session',null))return;
+ try{CL=CL||await import('./js/cloud.js');CLc=CL.client(cfg,{store});CLs=CL.synchro(CLc,org.id,DB,{onState:cloudEtat,onError:e=>{if(e.conflit)toast('Un collègue a modifié l\'espace : rechargez-le depuis Paramètres avant de continuer');}});await CLs.recharger();route();}catch(e){cloudEtat('erreur');}}
+function cloudEtat(e){const el=$('#saveInd');if(el)el.title=e==='a_jour'?'Enregistré dans ce navigateur et dans la base en ligne':e==='conflit'?'Conflit : l\'espace en ligne a changé':e==='erreur'?'Base en ligne injoignable : enregistré dans ce navigateur seulement':'Envoi vers la base en ligne…';const c=$('#clEtat');if(c)c.textContent={a_jour:'À jour',envoi:'Envoi…',conflit:'Conflit de version',erreur:'Injoignable'}[e]||e;}
+async function cloudCard(){let b=$('#cloudB');if(!b)return;CL=CL||await import('./js/cloud.js');b=$('#cloudB');if(!b)return;const cfg=store.get('terralis-cloud',null),ses=store.get('terralis-cloud-session',null),org=store.get('terralis-cloud-org',null);
+ const H=t=>`<div class="card"><div class="card-h"><h3>Base en ligne et comptes</h3><span class="badge ${org&&CLs?'st-ok':'st-demo'}">${org&&CLs?'Synchronisée : '+esc(org.nom):'Non active'}</span></div>${t}</div>`;
+ if(!cfg){b.innerHTML=H(`<p class="small muted">Vos dossiers sont aujourd'hui enregistrés dans ce navigateur uniquement. Une fois le projet Supabase créé (docs/DEPLOIEMENT.md, étape 2, avec les migrations 0001 à 0004), indiquez ici son adresse et sa clé publique « anon » pour activer les comptes et le partage entre collègues.</p>
+  <div class="hyp" style="grid-template-columns:1fr 1fr auto;align-items:end"><div><label for="clU">Adresse du projet</label><input id="clU" placeholder="https://xxxx.supabase.co"></div><div><label for="clK">Clé publique (anon)</label><input id="clK" placeholder="eyJ…"></div><button class="sm" id="clSave">Enregistrer</button></div>`);
+  $('#clSave').onclick=()=>{try{CL.client({url:$('#clU').value.trim(),anon:$('#clK').value.trim()});store.set('terralis-cloud',{url:$('#clU').value.trim().replace(/\/+$/,''),anon:$('#clK').value.trim()});cloudCard();}catch(e){toast(e.message);}};return;}
+ const c=CL.client(cfg,{store});
+ if(!ses){b.innerHTML=H(`<p class="small muted">Projet : ${esc(cfg.url)}. Connectez-vous avec votre compte, ou créez-le.</p><div class="hyp" style="grid-template-columns:1fr 1fr auto auto;align-items:end"><div><label for="clE">E-mail</label><input id="clE" type="email" autocomplete="username"></div><div><label for="clP">Mot de passe</label><input id="clP" type="password" autocomplete="current-password"></div><button class="sm" id="clIn">Se connecter</button><button class="ghost sm" id="clUp">Créer un compte</button></div><p class="xs faint" style="margin:8px 0 0"><a href="#" id="clForget">Changer de projet</a></p><div id="clMsg"></div>`);
+  const msg=t=>{$('#clMsg').innerHTML=`<div class="alert warn" style="margin-top:10px">${esc(t)}</div>`;};
+  $('#clIn').onclick=async()=>{try{await c.connecter($('#clE').value.trim(),$('#clP').value);cloudCard();}catch(e){msg('Connexion refusée : '+e.message);}};
+  $('#clUp').onclick=async()=>{try{const r=await c.inscrire($('#clE').value.trim(),$('#clP').value);if(r.confirmer)msg('Compte créé : confirmez votre adresse avec le lien reçu par e-mail, puis connectez-vous.');else cloudCard();}catch(e){msg('Création refusée : '+e.message);}};
+  $('#clForget').onclick=e=>{e.preventDefault();store.set('terralis-cloud',null);cloudCard();};return;}
+ let socs=[];try{socs=await c.societes();if(!b.isConnected)return;}catch(e){b.innerHTML=H(`<div class="alert warn">Base en ligne injoignable ou session expirée (${esc(e.message)}).</div><button class="ghost sm" id="clOut">Se déconnecter</button>`);$('#clOut').onclick=async()=>{await c.deconnecter();store.set('terralis-cloud-org',null);cloudCard();};return;}
+ b.innerHTML=H(`<p class="small muted">Connecté : ${esc((ses.user||{}).email||'')}. ${org?`Société : <b>${esc(org.nom)}</b> · état : <span id="clEtat">${CLs?esc(CLs.etat):'non synchronisée'}</span>`:'Choisissez la société à synchroniser.'}</p>
+  ${org?`<div class="row"><button class="ghost sm" id="clReload">Recharger depuis la base en ligne</button><button class="ghost sm" id="clStop">Arrêter la synchronisation</button><button class="quiet sm" id="clOut">Se déconnecter</button></div>`:
+  `<div class="row">${socs.length?`<select id="clOrg" style="width:auto">${socs.map(x=>`<option value="${x.id}" data-n="${esc(x.nom)}">${esc(x.nom)} (${x.role})</option>`).join('')}</select><button class="sm" id="clGo">Synchroniser</button>`:''}<input id="clNew" placeholder="Nouvelle société" style="max-width:220px"><button class="ghost sm" id="clCreate">Créer la société</button><button class="quiet sm" id="clOut">Se déconnecter</button></div>`}`);
+ if(!b.isConnected)return;$('#clOut').onclick=async()=>{await c.deconnecter();store.set('terralis-cloud-org',null);CLs=null;cloudCard();};
+ if($('#clCreate'))$('#clCreate').onclick=async()=>{const n=$('#clNew').value.trim();if(!n)return;try{await c.creerSociete(n);toast('Société créée');cloudCard();}catch(e){toast(e.message);}};
+ if($('#clGo'))$('#clGo').onclick=async()=>{const sel=$('#clOrg');const o={id:sel.value,nom:sel.selectedOptions[0].dataset.n};const r=await c.lire(o.id);const local=Object.keys(DB.load().operations).length+Object.keys(DB.load().opportunites).length;
+  const go=async()=>{store.set('terralis-cloud-org',o);if(!r.donnees){await c.ecrire(o.id,JSON.parse(DB.exportJSON()),0);}await cloudStart();toast('Synchronisation active');viewSet();};
+  const d=dialog('Synchroniser avec « '+o.nom+' »',r.donnees?`<p class="small">L'espace en ligne existe déjà (version ${r.version}, ${dt(r.maj_le)}). Les données de ce navigateur (${local} dossier(s)) seront <b>remplacées</b> par celles de la société. Exportez d'abord une sauvegarde si besoin.</p>`:`<p class="small">L'espace en ligne de la société est vide. Les données de ce navigateur (${local} dossier(s)) y seront envoyées.</p>`,`<button value="ok" id="clOk">Continuer</button>`);d.querySelector('#clOk').onclick=go;};
+ if($('#clReload'))$('#clReload').onclick=async()=>{if(!CLs)await cloudStart();else{await CLs.recharger();route();}toast('Espace rechargé depuis la base en ligne');};
+ if($('#clStop'))$('#clStop').onclick=()=>{store.set('terralis-cloud-org',null);location.reload();};}
 function backupCard(){const d=DB.load();return `<div class="card" style="margin-top:16px"><div class="card-h"><h3>Sauvegarde des dossiers</h3><span class="badge st-demo">Locale à ce navigateur</span></div>
  <p class="small muted">Chaque modification est enregistrée automatiquement dans ce navigateur (${Object.keys(d.opportunites).length} opportunité(s), ${Object.keys(d.operations).length} projet(s), ${d.journal.length} événement(s) au journal). Tant que la base en ligne n'est pas branchée, exportez régulièrement une copie : vider les données du navigateur efface les dossiers.</p>
  <div class="row"><button class="ghost" id="bExp">${ic('copy')}Exporter (JSON)</button><label class="btn ghost" style="cursor:pointer">Importer une sauvegarde<input type="file" id="bImp" accept="application/json" hidden></label></div></div>`;}
@@ -1292,7 +1319,7 @@ function viewSet(){
  <tr><td>Guides, schémas, SOL, lotissements</td><td class="muted">GCU, SOL, SDC, SCDCOM, GRU, LOT</td><td>Périmètres, statut et liens vers les documents</td><td class="muted">Les prescriptions restent dans les documents</td></tr>
  <tr><td>État des sols</td><td class="muted">SOL_SOUS_SOL/BDES_INVENTAIRE</td><td>Parcelles à démarches ou indicatives</td><td class="muted">Statut à la date de la requête</td></tr>
  <tr><td>Adresses</td><td class="muted">DONNEES_BASE/ICAR_ADR_PT</td><td>Recherche d'adresse, adresse par parcelle</td><td class="muted">Les parcelles non bâties n'ont souvent pas d'adresse</td></tr></tbody></table></div></div>`;
- el.insertAdjacentHTML('beforeend',backupCard());bindBackup();bindHyp(el,()=>{});$('#hReset2').onclick=()=>{HYP=Object.assign({},H0);store.set('terralis-hyp',{});viewSet();toast('Valeurs de démonstration rétablies');};
+ el.insertAdjacentHTML('beforeend',backupCard()+'<div id="cloudB" style="margin-top:16px"></div>');bindBackup();cloudCard();bindHyp(el,()=>{});$('#hReset2').onclick=()=>{HYP=Object.assign({},H0);store.set('terralis-hyp',{});viewSet();toast('Valeurs de démonstration rétablies');};
 }
 
 
@@ -1514,6 +1541,7 @@ addEventListener('keydown',e=>{const typing=/INPUT|SELECT|TEXTAREA/.test(documen
 $('#menuBtn').onclick=()=>$('#sb').classList.toggle('open');
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;build();const sk=store.get('terralis-sel',null);const si=P.findIndex(p=>p.k===sk);sel=si>=0?si:[...P].sort((a,b)=>b.score-a.score)[0].i;chip();try{const n=DB.migrateLegacy(store.get('solum-opps',null),k=>{const i=zoneIdx(k);return i>=0?parcelRecord(P[i]):null;});if(n)toast(n+' ancienne(s) parcelle(s) reprise(s) en opportunités');}catch(e){}saveIndicator();initMap();initWal();setTab('sel');addEventListener('hashchange',route);route();})
  .catch(e=>{document.querySelector('.main').insertAdjacentHTML('beforeend',`<div class="page"><div class="alert bad">Impossible de charger les données de la zone test.</div></div>`);});
+cloudStart();
 }
 </script>
 </body>

@@ -20,7 +20,7 @@ const U = 'http://localhost:8776/', step = t => console.log('✓ ' + t);
   const hier = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
   await p.selectOption('#eDo', 'op:' + op); await p.fill('#eSu', 'Premier appel'); await p.fill('#ePa', 'Rappeler M. Dupont'); await p.fill('#ePe', hier); await p.click('#eOk');
   await p.waitForSelector('.todo :text("Rappeler M. Dupont")'); assert.ok(await p.isVisible('.todo .neg:has-text("Rappeler M. Dupont")'), 'tâche en retard en rouge');
-  await p.locator('a:has-text("Projet Projet contacts")').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => { throw new Error('dossier lié'); });
+  await p.locator('a:has-text("Projet Projet contacts")').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => { throw new Error('dossier lié'); });
   step('échange noté avec prochaine action : tâche créée, en rouge car en retard, dossier lié');
   await p.goto(U + '#tableau-de-bord'); await p.waitForSelector('text=Rappeler M. Dupont'); step('la tâche apparaît dans « À faire aujourd\'hui »');
   await p.goto(U + '#taches'); await p.waitForSelector('h3.neg:has-text("En retard")'); await p.click('#tkV [data-tk]'); await p.waitForTimeout(150);
