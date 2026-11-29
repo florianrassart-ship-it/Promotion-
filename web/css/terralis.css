@@ -452,3 +452,4 @@ a.kpi:hover{border-color:var(--blue-600)}.kpi .v.neg{color:var(--rose-700)}
 table.kv.ech th{width:auto;white-space:normal}table.kv.ech thead th{color:var(--text-2);font-size:var(--fs-xs);font-weight:500;text-align:end}table.kv.ech td{white-space:nowrap}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 16px}.rgrid>div{display:flex;flex-direction:column;gap:2px}.rgrid b{font-weight:500;font-variant-numeric:tabular-nums}
 dialog .dlg.wide,.dlg.wide{width:min(860px,92vw)}
+.todo li.done{opacity:.6}.todo li.done .chk span{text-decoration:line-through}h3.neg,.neg{color:var(--rose-700)}.cnt.late{background:#FBEBEB;color:var(--rose-700)}

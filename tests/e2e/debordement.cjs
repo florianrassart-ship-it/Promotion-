@@ -21,7 +21,7 @@ const U = 'http://localhost:8771/';
     await p.goto(U + '#tableau', { waitUntil: 'networkidle' });
     const ids = await p.evaluate(() => { const DB = window.TerralisDB; DB._reset(); const o = DB.createOpportunite({ parcelles: [{ capakey: '92322D0030/00_000', surface: 5683, commune: 'Namur', origine: 'zone-test' }] }); const op = DB.createOperation({ nom: 'Contrôle débordement', opportunites: [o.id] }); return { o: o.id, op: op.id }; });
     const tabs = ['apercu', 'site', 'urbanisme', 'marche', 'bilan', 'negociation', 'planning', 'presentation', 'journal'];
-    const pages = ['tableau', 'carte', 'carte/zone', 'carte/wallonie', 'opportunites', 'opp/' + ids.o, 'opp/' + ids.o + '/comite', 'operations', 'analyse', 'simulateur', 'bilan', 'parametres', 'bibliotheque', ...tabs.map(t => `op/${ids.op}/${t}`)];
+    const pages = ['tableau', 'carte', 'carte/zone', 'carte/wallonie', 'opportunites', 'opp/' + ids.o, 'opp/' + ids.o + '/comite', 'operations', 'analyse', 'simulateur', 'bilan', 'parametres', 'bibliotheque', 'contacts', 'taches', ...tabs.map(t => `op/${ids.op}/${t}`)];
     const bad = [];
     for (const pg of pages) {
       await p.goto(U + '#' + pg); await p.waitForTimeout(200); n++;

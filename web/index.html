@@ -51,6 +51,8 @@
     <div class="sb-sec">Suivre</div>
     <a class="nl" href="#pipeline" title="Pipeline des opportunités"><svg class="i"><use href="#i-book"/></svg><span class="lbl">Pipeline</span><span class="cnt" id="cntOpp"></span></a>
     <a class="nl" href="#projets" title="Projets"><svg class="i"><use href="#i-brief"/></svg><span class="lbl">Projets</span><span class="cnt" id="cntOp"></span></a>
+    <a class="nl" href="#contacts" title="Contacts"><svg class="i"><use href="#i-home"/></svg><span class="lbl">Contacts</span></a>
+    <a class="nl" href="#taches" title="Tâches"><svg class="i"><use href="#i-doc"/></svg><span class="lbl">Tâches</span><span class="cnt" id="cntTk"></span></a>
     <div class="sb-sec">Ressources</div>
     <a class="nl" href="#bibliotheque" title="Bibliothèque de ratios sourcés"><svg class="i"><use href="#i-doc"/></svg><span class="lbl">Bibliothèque</span></a>
   </nav>
@@ -135,6 +137,8 @@
     </div>
   </div></section>
 
+  <section data-view="contacts"><div class="page" id="ctV"></div></section>
+  <section data-view="taches"><div class="page" id="tkV"></div></section>
   <section data-view="bibliotheque"><div class="page" id="bibV"></div></section>
   <section data-view="opportunites"><div class="page" id="oppV"></div></section>
   <section data-view="analyse"><div class="page" id="anaV"></div></section>
@@ -361,11 +365,12 @@ function dashTop(){const d=DB.load(),today=new Date().toISOString().slice(0,10),
  for(const op of actifs){for(const t of op.taches)if(!t.fait&&t.echeance&&t.echeance<=today)items.push({d:t.echeance,t:t.titre,o:op,k:'Tâche',href:`#projets/${op.id}/planning`});
   op.phases.forEach((ph,i)=>{if(ph.statut!=='terminee'&&ph.echeance&&ph.echeance<=today)items.push({d:ph.echeance,t:'Phase : '+DB.PHASES[i].t,o:op,k:'Phase',href:`#projets/${op.id}/apercu`});});
   if(op.dateComite&&op.dateComite>=today&&op.dateComite<=in7)items.push({d:op.dateComite,t:'Comité visé',o:op,k:'Comité',href:`#projets/${op.id}/presentation`});}
+ for(const t of DB.tachesG())if(!t.fait&&t.echeance&&t.echeance<=today){const c=t.contact&&DB.contact(t.contact);items.push({d:t.echeance,t:t.titre,o:{nom:c?DB.contactNom(c):(dossierNom(t.dossier)||'Tâche')},k:'Tâche',href:c?`#contacts/${c.id}`:'#taches'});}
  items.sort((a,b)=>a.d.localeCompare(b.d));
- const late=actifs.reduce((n,op)=>n+op.taches.filter(t=>!t.fait&&t.echeance&&t.echeance<today).length,0);
+ const late=DB.toutesTaches().filter(t=>!t.fait&&t.echeance&&t.echeance<today).length;
  const ech7=actifs.reduce((n,op)=>n+op.taches.filter(t=>!t.fait&&t.echeance&&t.echeance>=today&&t.echeance<=in7).length,0);
  const nCom=[...ops,...opps].reduce((n,o)=>n+((o.comites||[]).length),0);
- const cards=[['book','Opportunités actives',opps.filter(o=>!['abandonnee','convertie'].includes(o.statut)).length,`${opps.length} au total`,'#pipeline'],['brief','Projets actifs',actifs.length,`${ops.length} au total`,'#projets'],['doc','Tâches en retard',late,'échéance dépassée',''],['chart','Échéances à 7 jours',ech7,'tâches ouvertes',''],['scan','Versions de comité',nCom,'enregistrées','']];
+ const cards=[['book','Opportunités actives',opps.filter(o=>!['abandonnee','convertie'].includes(o.statut)).length,`${opps.length} au total`,'#pipeline'],['brief','Projets actifs',actifs.length,`${ops.length} au total`,'#projets'],['doc','Tâches en retard',late,'échéance dépassée','#taches'],['chart','Échéances à 7 jours',ech7,'tâches ouvertes',''],['scan','Versions de comité',nCom,'enregistrées','']];
  // Entonnoir de bout en bout (cahier § 29, correction 13) : opportunités ouvertes, puis projets par phase en cours ; abandons à part.
  const fun=[...DB.OPP_STATUTS.filter(([k])=>!['abandonnee','convertie'].includes(k)).map(([k,l])=>[l,opps.filter(o=>o.statut===k).length,'opportunité']),...DB.PHASES.map(ph=>[ph.t,actifs.filter(o=>DB.etapeOf(o).k===ph.k).length,'projet']),['Clôturé',ops.filter(o=>DB.etapeOf(o).k==='cloture').length,'projet']];
  const nAb=opps.filter(o=>o.statut==='abandonnee').length+ops.filter(o=>DB.etapeOf(o).k==='abandonne').length;const fmx=Math.max(1,...fun.map(f=>f[1]));
@@ -859,9 +864,10 @@ function opApercu(op){const id=op.id;const b=$('#opBody');
  $('#opNoteB').onclick=()=>{const v=$('#opNote').value.trim();if(v){DB.addNote(id,v);viewOp(id,'apercu');}};
 }
 function opFoncier(op){const id=op.id;const ks=DB.operationParcelles(id);const b=$('#opBody');
- b.innerHTML=`<div class="card flush"><div class="card-h"><h3>Parcelles du projet</h3><a class="small" href="#carte">Ajouter depuis la carte</a></div><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Parcelle</th><th>Opportunité</th><th class="n">Surface</th><th class="n">Bâti</th><th class="n">Façade est.</th><th>Zone</th><th>Source et date</th></tr></thead><tbody>${ks.map(k=>{const r=DB.parcelle(k)||{capakey:k};const s=r.snap||{};const o=DB.oppsOfParcelle(k)[0];const zi=zoneIdx(k);
+ b.innerHTML=`<div class="card flush"><div class="card-h"><h3>Parcelles du projet</h3><div class="row"><button class="ghost sm" id="exB" ${ks.length?'':'disabled'}>${ic('doc')}Préparer une demande d'extrait cadastral</button><a class="small" href="#carte">Ajouter depuis la carte</a></div></div><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Parcelle</th><th>Opportunité</th><th class="n">Surface</th><th class="n">Bâti</th><th class="n">Façade est.</th><th>Zone</th><th>Source et date</th></tr></thead><tbody>${ks.map(k=>{const r=DB.parcelle(k)||{capakey:k};const s=r.snap||{};const o=DB.oppsOfParcelle(k)[0];const zi=zoneIdx(k);
   return `<tr><td>${zi>=0?`<a href="#analyse" onclick="pick(${zi})" style="font-weight:500">${esc(r.libelle||k)}</a>`:esc(k)}<div class="xs faint">${esc(k)}</div></td><td>${o?`<a href="#opp/${o.id}">${esc(o.nom)}</a>`:'—'}</td><td class="n">${r.surface?m2(r.surface):'—'}</td><td class="n">${s.built!=null?m2(s.built):'—'}</td><td class="n">${s.front?s.front+' m':'—'}</td><td>${esc(r.zone||'—')}</td><td class="xs muted">${esc(r.source||'')}${r.date?' · '+esc(fmtDate(r.date)):''}</td></tr>`;}).join('')||'<tr><td colspan="7" class="muted">Aucune parcelle.</td></tr>'}</tbody></table></div></div>
-  <p class="xs faint" style="margin-top:10px">Les limites cadastrales ne constituent pas une délimitation juridique des propriétés. Les données affichées sont la photographie prise au moment de l'enregistrement de chaque parcelle.</p>`;}
+  <p class="xs faint" style="margin-top:10px">Les limites cadastrales ne constituent pas une délimitation juridique des propriétés. Les données affichées sont la photographie prise au moment de l'enregistrement de chaque parcelle.</p>`;
+ if($('#exB'))$('#exB').onclick=()=>extraitDialog(ks);}
 function opUrba(op){const ks=DB.operationParcelles(op.id);const b=$('#opBody');
  b.innerHTML=ks.map(k=>{const zi=zoneIdx(k);const r=DB.parcelle(k)||{};if(zi>=0){const u=urban(P[zi]);return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>${esc(r.libelle||k)}</h3><a class="small" href="#analyse" onclick="pick(${zi})">Analyse complète</a></div><div class="cats">
    <div class="cat c1"><b>Autorisé par les règles applicables</b><ul>${u.c1.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Rien d\'établi</li>'}</ul></div><div class="cat c2"><b>Envisageable sous réserve</b><ul>${u.c2.map(x=>`<li>${x}</li>`).join('')||'<li class="muted">Aucune réserve</li>'}</ul></div>
@@ -1067,6 +1073,91 @@ function viewSet(){
 }
 
 
+
+/* ---------- contacts et tâches (cahier § 10) ----------
+   Le nom d'un propriétaire n'est jamais déduit du cadastre : il est saisi à partir d'un extrait officiel ou d'un contact direct,
+   avec sa source, sa date de collecte et sa base légale. */
+const CT=Object.fromEntries(DB.CONTACT_TYPES),TODAY=()=>new Date().toISOString().slice(0,10);
+let ctF={type:'',q:'',relance:false};
+function dossierNom(ref){if(!ref)return '';const [t,id]=ref.split(':');const d=DB.load();const o=t==='op'?d.operations[id]:d.opportunites[id];return o?(t==='op'?'Projet ':'Opportunité ')+o.nom:'';}
+function dossierHref(ref){const [t,id]=(ref||'').split(':');return t==='op'?`#projets/${id}`:`#pipeline/${id}`;}
+function dossierOpts(sel){const d=DB.load();return `<option value="">—</option>`+Object.values(d.operations).map(o=>`<option value="op:${o.id}" ${sel==='op:'+o.id?'selected':''}>Projet ${esc(o.nom)}</option>`).join('')+Object.values(d.opportunites).map(o=>`<option value="opp:${o.id}" ${sel==='opp:'+o.id?'selected':''}>Opportunité ${esc(o.nom)}</option>`).join('');}
+function prochaineRelance(c){const t=DB.tachesG().filter(x=>x.contact===c.id&&!x.fait&&x.echeance).sort((a,b)=>a.echeance.localeCompare(b.echeance))[0];return t?t.echeance:'';}
+function viewContacts(a){if(a&&a[0])return viewContact(a[0]);const el=$('#ctV');const all=DB.contacts();
+ const L=all.filter(c=>(!ctF.type||c.type===ctF.type)&&(!ctF.q||(DB.contactNom(c)+' '+(c.organisation||'')+' '+(c.commune||'')).toLowerCase().includes(ctF.q.toLowerCase()))&&(!ctF.relance||(prochaineRelance(c)&&prochaineRelance(c)<=TODAY())));
+ el.innerHTML=head('Contacts','Propriétaires, partenaires et services communaux, avec l\'historique des échanges.',`<button id="ctNew">${ic('plus')}Nouveau contact</button>`)+
+ `<div class="filters" style="margin-bottom:12px"><input id="ctQ" placeholder="Nom, organisation, commune" value="${esc(ctF.q)}" style="max-width:260px"><select id="ctT"><option value="">Tous les types</option>${DB.CONTACT_TYPES.map(([k,l])=>`<option value="${k}" ${ctF.type===k?'selected':''}>${l}</option>`).join('')}</select><label class="chk"><input type="checkbox" id="ctR" ${ctF.relance?'checked':''}> À relancer</label></div>`+
+ (all.length?`<div class="card flush"><div class="scroll"><table class="stack"><thead><tr><th>Nom</th><th>Type</th><th>Commune</th><th>Téléphone</th><th>E-mail</th><th>Dossiers</th><th>Dernier échange</th><th>Prochaine relance</th></tr></thead><tbody>${L.map(c=>{const r=prochaineRelance(c);return `<tr class="click" data-c="${c.id}"><td><b style="font-weight:500;color:var(--navy)">${esc(DB.contactNom(c))}</b>${c.rgpd&&c.rgpd.nePlusContacter?' <span class="badge st-bad">Ne plus contacter</span>':''}<div class="xs faint">${esc(c.organisation||'')}</div></td><td>${esc(CT[c.type]||'')}</td><td>${esc(c.commune||'')}</td><td>${esc(c.tel||'')}</td><td>${esc(c.email||'')}</td><td class="small">${(c.dossiers||[]).map(dossierNom).filter(Boolean).map(esc).join('<br>')||'—'}</td><td class="small">${c.echanges[0]?dt(c.echanges[0].date):'—'}</td><td class="small ${r&&r<TODAY()?'neg':''}">${r?dt(r):'—'}</td></tr>`;}).join('')||'<tr><td colspan="8" class="muted">Aucun contact ne correspond aux filtres.</td></tr>'}</tbody></table></div></div>`:
+ `<div class="card empty">${ic('book')}<h3>Aucun contact</h3><p>Ajoutez vos propriétaires, notaires, architectes et interlocuteurs communaux. Pour un propriétaire, indiquez la source de l'information (extrait cadastral, contact direct…) et sa date.</p></div>`);
+ $('#ctNew').onclick=()=>contactForm();$('#ctQ').oninput=e=>{ctF.q=e.target.value;clearTimeout(viewContacts.t);viewContacts.t=setTimeout(()=>{viewContacts();const i=$('#ctQ');i.focus();i.setSelectionRange(i.value.length,i.value.length);},250);};
+ $('#ctT').onchange=e=>{ctF.type=e.target.value;viewContacts();};$('#ctR').onchange=e=>{ctF.relance=e.target.checked;viewContacts();};
+ el.querySelectorAll('tr[data-c]').forEach(tr=>tr.onclick=()=>location.hash='contacts/'+tr.dataset.c);}
+function contactForm(c,after){const edit=!!c;c=c||{type:'proprietaire',rgpd:{baseLegale:'interet_legitime',dateCollecte:TODAY()}};const g=c.rgpd||{};
+ const d=dialog(edit?'Modifier le contact':'Nouveau contact',`<div class="grid2" style="gap:10px">
+  <div class="field"><label for="cTy">Type</label><select id="cTy">${DB.CONTACT_TYPES.map(([k,l])=>`<option value="${k}" ${c.type===k?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label for="cCiv">Civilité</label><select id="cCiv">${['','Madame','Monsieur'].map(v=>`<option ${c.civilite===v?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div class="field"><label for="cPr">Prénom</label><input id="cPr" value="${esc(c.prenom||'')}"></div><div class="field"><label for="cNo">Nom</label><input id="cNo" value="${esc(c.nom||'')}"></div>
+  <div class="field"><label for="cRs">ou raison sociale</label><input id="cRs" value="${esc(c.raisonSociale||'')}"></div><div class="field"><label for="cBce">Numéro d'entreprise (BCE)</label><input id="cBce" value="${esc(c.bce||'')}" placeholder="0123.456.789"></div>
+  <div class="field"><label for="cOrg">Organisation</label><input id="cOrg" value="${esc(c.organisation||'')}"></div><div class="field"><label for="cCom">Commune</label><input id="cCom" value="${esc(c.commune||'')}"></div>
+  <div class="field"><label for="cAd">Adresse</label><input id="cAd" value="${esc(c.adresse||'')}"></div><div class="field"><label for="cTel">Téléphone</label><input id="cTel" value="${esc(c.tel||'')}"></div>
+  <div class="field"><label for="cEm">E-mail</label><input id="cEm" type="email" value="${esc(c.email||'')}"></div></div>
+  <p class="group-t">Protection des données</p><div class="grid2" style="gap:10px"><div class="field"><label for="gSrc">Source de la donnée <span class="faint">(obligatoire pour un propriétaire)</span></label><input id="gSrc" value="${esc(g.source||'')}" placeholder="Extrait cadastral du …, contact direct, apporteur…"></div><div class="field"><label for="gDt">Date de collecte</label><input id="gDt" type="date" value="${esc(g.dateCollecte||'')}"></div>
+  <div class="field"><label for="gBl">Base légale</label><select id="gBl"><option value="interet_legitime" ${g.baseLegale!=='consentement'?'selected':''}>Intérêt légitime</option><option value="consentement" ${g.baseLegale==='consentement'?'selected':''}>Consentement</option></select></div><div class="field"><label for="gSup">Suppression prévue le</label><input id="gSup" type="date" value="${esc(g.dateSuppression||'')}"></div></div>
+  <label class="chk"><input type="checkbox" id="gNpc" ${g.nePlusContacter?'checked':''}> Ne plus contacter</label><div id="cErr"></div>`,`<button value="ok" id="cOk">Enregistrer</button>`);
+ d.querySelector('.dlg').classList.add('wide');
+ d.querySelector('#cOk').onclick=e=>{const q=x=>d.querySelector(x).value.trim();
+  try{const x=DB.saveContact(Object.assign({},c,{type:q('#cTy'),civilite:q('#cCiv'),prenom:q('#cPr'),nom:q('#cNo'),raisonSociale:q('#cRs'),bce:q('#cBce'),organisation:q('#cOrg'),commune:q('#cCom'),adresse:q('#cAd'),tel:q('#cTel'),email:q('#cEm'),
+   rgpd:{source:q('#gSrc'),dateCollecte:q('#gDt'),baseLegale:q('#gBl'),dateSuppression:q('#gSup'),nePlusContacter:d.querySelector('#gNpc').checked}}));if(after)after(x);else location.hash='contacts/'+x.id;if(location.hash==='#contacts/'+x.id)viewContact(x.id);}
+  catch(err){e.preventDefault();d.querySelector('#cErr').innerHTML=`<div class="alert bad" style="margin-top:10px">${esc(err.message)}</div>`;}};}
+function bceLien(n){const v=String(n||'').replace(/\D/g,'');return v.length>=9?`https://kbopub.economie.fgov.be/kbopub/toonondernemingps.html?lang=fr&ondernemingsnummer=${v.padStart(10,'0')}`:'';}
+function viewContact(id){const el=$('#ctV');const c=DB.contact(id);if(!c){el.innerHTML=head('Contact')+`<div class="card empty"><p>Ce contact n'existe plus.</p><a class="btn" href="#contacts">Retour</a></div>`;return;}
+ const g=c.rgpd||{},ts=DB.tachesG().filter(t=>t.contact===id),bl=bceLien(c.bce);
+ el.innerHTML=`<p class="small"><a href="#contacts">← Contacts</a></p>`+head(esc(DB.contactNom(c)),`${esc(CT[c.type]||'')}${c.organisation?' · '+esc(c.organisation):''}${c.commune?' · '+esc(c.commune):''}`,`<button class="ghost" id="cEdit">Modifier</button><button class="quiet" id="cDel">Supprimer</button>`)+
+ (g.nePlusContacter?`<div class="alert bad" style="margin-bottom:16px">Ce contact a demandé à ne plus être contacté : il est exclu de toute relance et de tout courrier.</div>`:'')+
+ `<div class="split"><div class="stack-v">
+  <div class="card"><div class="card-h"><h3>Historique des échanges</h3></div>
+   <div class="hyp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><label for="eTy">Type</label><select id="eTy">${DB.ECH_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div><div><label for="eDt">Date</label><input id="eDt" type="date" value="${TODAY()}"></div><div><label for="eRs">Résultat</label><select id="eRs"><option value="">—</option>${DB.ECH_RES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div><div><label for="eDo">Dossier</label><select id="eDo">${dossierOpts('')}</select></div></div>
+   <div class="field" style="margin-top:8px"><label for="eSu">Résumé</label><textarea id="eSu" rows="2"></textarea></div>
+   <div class="hyp" style="grid-template-columns:2fr 1fr"><div><label for="ePa">Prochaine action <span class="faint">(crée une tâche)</span></label><input id="ePa" placeholder="Ex. Rappeler après la visite"></div><div><label for="ePe">Échéance</label><input id="ePe" type="date"></div></div>
+   <button id="eOk" style="margin-top:10px" ${g.nePlusContacter?'disabled title="Ne plus contacter"':''}>Noter l'échange</button>
+   <ul class="tl" style="margin-top:14px">${c.echanges.map(x=>`<li><span class="xs faint">${dt(x.date)}</span><span><b style="font-weight:500">${esc((DB.ECH_TYPES.find(y=>y[0]===x.type)||[0,x.type])[1])}</b>${x.resultat?` · ${esc((DB.ECH_RES.find(y=>y[0]===x.resultat)||[0,''])[1])}`:''}${x.dossier?` · <a href="${dossierHref(x.dossier)}">${esc(dossierNom(x.dossier))}</a>`:''}<br><span class="small muted">${esc(x.resume)}</span></span></li>`).join('')||'<li><span></span><span class="muted small">Aucun échange noté.</span></li>'}</ul></div>
+  <div class="card"><div class="card-h"><h3>Tâches</h3></div>${tachesListe(ts)}</div></div>
+  <div class="stack-v"><div class="card"><h3>Coordonnées</h3><table class="kv"><tr><th>Adresse</th><td>${esc(c.adresse||'—')}</td></tr><tr><th>Téléphone</th><td>${esc(c.tel||'—')}</td></tr><tr><th>E-mail</th><td>${c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:'—'}</td></tr>${c.bce?`<tr><th>Entreprise</th><td>${esc(c.bce)}${bl?` · <a href="${bl}" target="_blank" rel="noopener">Fiche BCE</a>`:''}</td></tr>`:''}</table></div>
+   <div class="card"><div class="card-h"><h3>Dossiers liés</h3></div>${(c.dossiers||[]).map(r=>`<p class="small" style="margin:0 0 6px"><a href="${dossierHref(r)}">${esc(dossierNom(r))}</a> <button class="quiet sm" data-dd="${esc(r)}" aria-label="Retirer">${ic('x')}</button></p>`).join('')||'<p class="small muted">Aucun.</p>'}<div class="row" style="flex-wrap:nowrap"><select id="cDo">${dossierOpts('')}</select><button class="sm" id="cDoB">Lier</button></div></div>
+   ${c.type==='proprietaire'?`<div class="card"><div class="card-h"><h3>Parcelles possédées</h3></div>${(c.parcelles||[]).map((x,i)=>`<p class="small" style="margin:0 0 6px"><b style="font-weight:500">${esc(x.capakey)}</b> · ${esc((DB.DROITS.find(d=>d[0]===x.droit)||[0,''])[1])}${x.part?' · part '+esc(x.part):''} <button class="quiet sm" data-dp="${i}" aria-label="Retirer">${ic('x')}</button></p>`).join('')||'<p class="small muted">Aucune.</p>'}
+    <div class="hyp" style="grid-template-columns:2fr 1.4fr 1fr auto;align-items:end"><div><label for="pK">CaPaKey</label><input id="pK" placeholder="92322D0030/00_000"></div><div><label for="pD">Droit</label><select id="pD">${DB.DROITS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div><div><label for="pP">Part</label><input id="pP" placeholder="1/2"></div><button class="sm" id="pOk">Ajouter</button></div></div>`:''}
+   <div class="card"><h3>Protection des données</h3><table class="kv"><tr><th>Source</th><td>${esc(g.source||'—')}</td></tr><tr><th>Collectée le</th><td>${g.dateCollecte?dt(g.dateCollecte):'—'}</td></tr><tr><th>Base légale</th><td>${g.baseLegale==='consentement'?'Consentement':'Intérêt légitime'}</td></tr><tr><th>Suppression prévue</th><td>${g.dateSuppression?dt(g.dateSuppression):'—'}</td></tr></table></div>
+   <div class="card"><h3>Notes</h3><textarea id="cNotes" rows="4">${esc(c.notes||'')}</textarea></div></div></div>`;
+ $('#cEdit').onclick=()=>contactForm(c);$('#cDel').onclick=()=>{const d=dialog('Supprimer le contact',`<p class="small">Supprimer définitivement « ${esc(DB.contactNom(c))} », ses échanges et ses tâches ?</p>`,`<button value="ok" id="cdOk">Supprimer</button>`);d.querySelector('#cdOk').onclick=()=>{DB.deleteContact(id);location.hash='contacts';};};
+ $('#eOk').onclick=()=>{const q=x=>$(x).value.trim();if(!q('#eSu')&&!q('#ePa')){toast('Résumé ou prochaine action à remplir');return;}DB.addEchange(id,{type:q('#eTy'),date:q('#eDt'),resultat:q('#eRs'),dossier:q('#eDo'),resume:q('#eSu'),prochaineAction:q('#ePa'),echeance:q('#ePe')});
+  const dd=q('#eDo');if(dd&&!(c.dossiers||[]).includes(dd))DB.saveContact(Object.assign({},DB.contact(id),{dossiers:[...(c.dossiers||[]),dd]}));toast('Échange noté');viewContact(id);};
+ $('#cDoB').onclick=()=>{const v=$('#cDo').value;if(v&&!(c.dossiers||[]).includes(v)){DB.saveContact(Object.assign({},c,{dossiers:[...(c.dossiers||[]),v]}));viewContact(id);}};
+ el.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{DB.saveContact(Object.assign({},c,{dossiers:c.dossiers.filter(r=>r!==b.dataset.dd)}));viewContact(id);});
+ if($('#pOk'))$('#pOk').onclick=()=>{const k=$('#pK').value.trim().toUpperCase();if(!/^\d{5}[A-Z]\d{4}\/\d{2}[A-Z_]\d{3}$/.test(k)){toast('CaPaKey au format 92322D0030/00_000');return;}DB.saveContact(Object.assign({},c,{parcelles:[...(c.parcelles||[]),{capakey:k,droit:$('#pD').value,part:$('#pP').value.trim()}]}));viewContact(id);};
+ el.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{const ps=[...c.parcelles];ps.splice(+b.dataset.dp,1);DB.saveContact(Object.assign({},c,{parcelles:ps}));viewContact(id);});
+ $('#cNotes').onchange=e=>DB.saveContact(Object.assign({},DB.contact(id),{notes:e.target.value}));bindTaches(el,()=>viewContact(id));}
+/* tâches */
+const PRIO=[['haute','Haute'],['normale','Normale'],['basse','Basse']];
+function tacheGroupe(t){const d=TODAY(),w=new Date(Date.now()+7*864e5).toISOString().slice(0,10);if(t.fait)return 'Faites';if(!t.echeance)return 'Sans échéance';if(t.echeance<d)return 'En retard';if(t.echeance===d)return "Aujourd'hui";if(t.echeance<=w)return 'Cette semaine';return 'Plus tard';}
+function tachesListe(ts){if(!ts.length)return '<p class="small muted" style="margin:0">Aucune tâche.</p>';return `<ul class="todo">${ts.sort((a,b)=>(a.fait-b.fait)||(a.echeance||'9').localeCompare(b.echeance||'9')).map(t=>{const late=!t.fait&&t.echeance&&t.echeance<TODAY();const c=t.contact&&DB.contact(t.contact);
+ return `<li class="${t.fait?'done':''}"><label class="chk" style="min-height:0"><input type="checkbox" data-tk="${t.src||'g'}|${t.op||''}|${t.id}" ${t.fait?'checked':''}> <span class="${late?'neg':''}">${esc(t.titre)}</span></label><div class="xs faint">${t.echeance?`<span class="${late?'neg':''}">${late?'En retard · ':''}${dt(t.echeance)}</span>`:'Sans échéance'}${t.priorite&&t.priorite!=='normale'?` · priorité ${t.priorite}`:''}${c?` · <a href="#contacts/${c.id}">${esc(DB.contactNom(c))}</a>`:''}${t.dossier?` · <a href="${dossierHref(t.dossier)}">${esc(dossierNom(t.dossier))}</a>`:''}</div></li>`;}).join('')}</ul>`;}
+function bindTaches(root,re){root.querySelectorAll('[data-tk]').forEach(cb=>cb.onchange=()=>{const [src,op,id]=cb.dataset.tk.split('|');if(src==='op')DB.setTache(op,id,{fait:cb.checked});else DB.setTacheG(id,{fait:cb.checked});re();});}
+let tkF={dossier:'',priorite:'',faites:false};
+function viewTaches(){const el=$('#tkV');const all=DB.toutesTaches().filter(t=>(!tkF.dossier||t.dossier===tkF.dossier)&&(!tkF.priorite||t.priorite===tkF.priorite)&&(tkF.faites||!t.fait));
+ const G=['En retard',"Aujourd'hui",'Cette semaine','Plus tard','Sans échéance','Faites'];
+ el.innerHTML=head('Tâches','Toutes les relances et actions, projets et contacts confondus.',`<button id="tkNew">${ic('plus')}Nouvelle tâche</button>`)+
+ `<div class="filters" style="margin-bottom:12px"><select id="tkD">${dossierOpts(tkF.dossier).replace('<option value="">—</option>','<option value="">Tous les dossiers</option>')}</select><select id="tkP"><option value="">Toutes priorités</option>${PRIO.map(([k,l])=>`<option value="${k}" ${tkF.priorite===k?'selected':''}>${l}</option>`).join('')}</select><label class="chk"><input type="checkbox" id="tkF" ${tkF.faites?'checked':''}> Afficher les tâches faites</label></div>`+
+ `<div class="grid2">${G.map(g=>{const ts=all.filter(t=>tacheGroupe(t)===g);return ts.length?`<div class="card"><div class="card-h"><h3 class="${g==='En retard'?'neg':''}">${g}</h3><span class="small faint">${ts.length}</span></div>${tachesListe(ts)}</div>`:'';}).join('')||'<div class="card empty"><p>Aucune tâche.</p></div>'}</div>`;
+ $('#tkD').onchange=e=>{tkF.dossier=e.target.value;viewTaches();};$('#tkP').onchange=e=>{tkF.priorite=e.target.value;viewTaches();};$('#tkF').onchange=e=>{tkF.faites=e.target.checked;viewTaches();};
+ $('#tkNew').onclick=()=>{const d=dialog('Nouvelle tâche',`<div class="field"><label for="tT">Titre *</label><input id="tT"></div><div class="field"><label for="tDe">Description</label><textarea id="tDe" rows="2"></textarea></div><div class="grid2" style="gap:10px"><div class="field"><label for="tE">Échéance</label><input id="tE" type="date"></div><div class="field"><label for="tPr">Priorité</label><select id="tPr">${PRIO.map(([k,l])=>`<option value="${k}" ${k==='normale'?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="field"><label for="tDo">Dossier</label><select id="tDo">${dossierOpts('')}</select></div><div class="field"><label for="tC">Contact</label><select id="tC"><option value="">—</option>${DB.contacts().map(c=>`<option value="${c.id}">${esc(DB.contactNom(c))}</option>`).join('')}</select></div><div class="field"><label for="tA">Assignée à</label><input id="tA"></div></div>`,`<button value="ok" id="tOk">Créer</button>`);
+  d.querySelector('#tOk').onclick=e=>{const q=x=>d.querySelector(x).value.trim();if(!q('#tT')){e.preventDefault();d.querySelector('#tT').reportValidity();return;}DB.addTacheG({titre:q('#tT'),description:q('#tDe'),echeance:q('#tE'),priorite:q('#tPr'),dossier:q('#tDo'),contact:q('#tC'),assigne:q('#tA')});viewTaches();};d.querySelector('#tT').required=true;};
+ bindTaches(el,viewTaches);}
+/* demande d'extrait cadastral préparée : la liste des références ; la demande elle-même est faite par l'utilisateur */
+function extraitDialog(keys){const rs=keys.map(k=>DB.parcelle(k)||{capakey:k});const txt=rs.map(r=>{const m=r.capakey.match(/^(\d{5})([A-Z])(\d{4})\/(\d{2})(.)(\d{3})$/);return `${r.commune||''} · division ${m?m[1]:''} · section ${m?m[2]:''} · numéro ${m?`${+m[3]}${m[4]!=='00'?'/'+(+m[4]):''}${m[5]!=='_'?m[5]:''}${m[6]!=='000'?m[6]:''}`:''} · CaPaKey ${r.capakey}`;}).join('\n');
+ const d=dialog('Préparer une demande d\'extrait cadastral',`<p class="small">Références à demander (${rs.length} parcelle${rs.length>1?'s':''}) :</p><pre class="formula" id="exT">${esc(txt)}</pre>
+  <p class="xs faint">Vous faites la demande vous-même, par le canal auquel votre entreprise a droit : l'accès aux données d'un tiers est soumis à conditions par le SPF Finances. Joignez ensuite l'extrait reçu au projet et créez la fiche du propriétaire dans Contacts, avec la source « extrait cadastral » et sa date.</p>`,`<button type="button" id="exC">${ic('copy')}Copier la liste</button>`);
+ d.querySelector('#exC').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(txt);toast('Liste copiée');};}
+
 /* ---------- bibliothèque de ratios sourcés (cahier § 11) ----------
    Un jeu de ratios porte un nom, une source et une date obligatoires. L'appliquer remplace les hypothèses du bilan
    et inscrit la source à côté de chaque valeur : le bilan n'est plus « démonstration » et l'export de la présentation se débloque. */
@@ -1096,15 +1187,15 @@ function ratioForm(r){const edit=!!r;r=r||{nom:'',source:'',date:new Date().toIS
   DB.saveRatios({id:edit?r.id:undefined,nom:q('#rN'),source:q('#rS'),date:q('#rD'),note:q('#rNo'),valeurs});viewBib();};}
 
 /* ---------- routeur ---------- */
-const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Pipeline',opp:'Opportunité',operations:'Projets',op:'Projet',analyse:'Analyse rapide',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres',bibliotheque:'Bibliothèque'};
+const TITLES={tableau:'Tableau de bord',carte:'Prospection cartographique',opportunites:'Pipeline',opp:'Opportunité',operations:'Projets',op:'Projet',analyse:'Analyse rapide',simulateur:'Simulateur et bilan',bilan:'Simulateur et bilan',parametres:'Paramètres',bibliotheque:'Bibliothèque',contacts:'Contacts',taches:'Tâches'};
 const ALIAS={accueil:'tableau','tableau-de-bord':'tableau',prospection:'carte',parcelle:'analyse',donnees:'parametres'};
 // Adresses du cahier des charges : #pipeline/{id}, #projets/{id}/{onglet}, #parcelles/{capakey}
 function canon(parts){const [h,...r]=parts;if(h==='pipeline')return r.length?['opp',...r]:['opportunites'];if(h==='projets')return r.length?['op',...r]:['operations'];
  if(h==='parcelles'){if(!r.length)return ['opportunites'];const k=r.join('/');const i=zoneIdx(k);if(i>=0){pick(i);anaMode='zone';}else{anaMode='live';liveQ=k;}return ['analyse'];}return parts;}
-const VIEWS={tableau:viewDash,carte:a=>{if(a[0]==='zone'||a[0]==='wallonie')MODE=a[0]==='zone'?'zone':'wal';setMode(MODE);},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet,bibliotheque:viewBib};
+const VIEWS={tableau:viewDash,carte:a=>{if(a[0]==='zone'||a[0]==='wallonie')MODE=a[0]==='zone'?'zone':'wal';setMode(MODE);},opportunites:viewOpps,opp:a=>viewOpp(a[0],a[1]),operations:viewOps,op:a=>viewOp(a[0],a[1]),analyse:viewAna,simulateur:viewSimu,bilan:viewBilan,parametres:viewSet,bibliotheque:viewBib,contacts:viewContacts,taches:viewTaches};
 const SECTION={opp:'opportunites',op:'operations',simulateur:'simulateur'};
 const NAVK={tableau:'tableau-de-bord',carte:'prospection',opportunites:'pipeline',opp:'pipeline',operations:'projets',op:'projets',simulateur:'bilan'};
-function counts(){const d=DB.load();const a=Object.keys(d.opportunites).length,b=Object.keys(d.operations).length;$('#cntOpp').textContent=a||'';$('#cntOp').textContent=b||'';}
+function counts(){const d=DB.load();const a=Object.keys(d.opportunites).length,b=Object.keys(d.operations).length;$('#cntOpp').textContent=a||'';$('#cntOp').textContent=b||'';const late=DB.toutesTaches().filter(t=>!t.fait&&t.echeance&&t.echeance<new Date().toISOString().slice(0,10)).length;const ct=$('#cntTk');if(ct){ct.textContent=late||'';ct.classList.toggle('late',late>0);}}
 function route(){const parts=canon((location.hash||'#tableau').slice(1).split('/').map(decodeURIComponent));let v=ALIAS[parts[0]]||parts[0];const name=VIEWS[v]?v:'tableau';const sec=SECTION[name]||name;
  document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===sec));
  document.querySelectorAll('.sb a.nl').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+(NAVK[name]||name)));

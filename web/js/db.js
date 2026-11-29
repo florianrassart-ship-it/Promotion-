@@ -291,6 +291,44 @@
     persist('Présentation comité enregistrée', `${o.nom} : ${x.label}`, t.type === 'operation' ? { operation: t.id } : { opportunite: t.id }); return x;
   }
   function comites(t) { const o = comiteTarget(t); return (o && o.comites) || []; }
+  /* contacts et tâches (cahier § 10) */
+  const CONTACT_TYPES = [['proprietaire', 'Propriétaire'], ['notaire', 'Notaire'], ['architecte', 'Architecte'], ['geometre', 'Géomètre'], ['bureau', 'Bureau d’études'],
+    ['urbanisme', 'Service urbanisme communal'], ['agent', 'Agent immobilier'], ['apporteur', 'Apporteur d’affaires'], ['financier', 'Partenaire financier'], ['autre', 'Autre']];
+  const DROITS = [['pp', 'Pleine propriété'], ['np', 'Nue-propriété'], ['us', 'Usufruit'], ['ind', 'Indivision']];
+  const ECH_TYPES = [['appel', 'Appel'], ['email', 'E-mail'], ['courrier', 'Courrier'], ['rdv', 'Rendez-vous'], ['visite', 'Visite']];
+  const ECH_RES = [['interesse', 'Intéressé'], ['rappeler', 'À rappeler'], ['refus', 'Refus'], ['sans_reponse', 'Pas de réponse']];
+  function contacts() { const d = load(); d.contacts = d.contacts || {}; return Object.values(d.contacts).sort((a, b) => b.maj.localeCompare(a.maj)); }
+  function contact(id) { return (load().contacts || {})[id] || null; }
+  function contactNom(c) { return c ? (c.raisonSociale || [c.prenom, c.nom].filter(Boolean).join(' ') || 'Sans nom') : ''; }
+  function saveContact(c) {
+    if (!(c.nom || c.raisonSociale)) throw new Error('Nom ou raison sociale obligatoire');
+    if (c.type === 'proprietaire' && !(c.rgpd && c.rgpd.source && c.rgpd.dateCollecte)) throw new Error('Pour un propriétaire, la source et la date de collecte sont obligatoires');
+    const d = load(); d.contacts = d.contacts || {}; const id = c.id || uid('c');
+    const x = Object.assign({ parcelles: [], dossiers: [], echanges: [], notes: '', rgpd: {} }, d.contacts[id] || { cree: now() }, clone(c), { id, maj: now() });
+    d.contacts[id] = x; persist(c.id ? 'Contact modifié' : 'Contact créé', contactNom(x), { contact: id }); return x;
+  }
+  function deleteContact(id) { const d = load(); const c = (d.contacts || {})[id]; if (!c) return; delete d.contacts[id]; d.taches = (d.taches || []).filter(t => t.contact !== id); persist('Contact supprimé', contactNom(c)); }
+  function addEchange(id, e) {
+    const c = contact(id); const x = { id: uid('x'), type: e.type, date: e.date || now().slice(0, 10), resume: e.resume || '', resultat: e.resultat || '', auteur: e.auteur || '', dossier: e.dossier || '', saisi: now() };
+    c.echanges.unshift(x); c.echanges.sort((a, b) => b.date.localeCompare(a.date)); c.maj = now();
+    let t = null; if (e.prochaineAction) t = addTacheG({ titre: e.prochaineAction, echeance: e.echeance || '', contact: id, dossier: e.dossier || '' }, true);
+    persist('Échange noté', `${contactNom(c)} : ${(ECH_TYPES.find(y => y[0] === x.type) || [0, x.type])[1]}`, { contact: id }); return { echange: x, tache: t };
+  }
+  // Tâches hors projet (liées à un contact ou à un dossier) ; les tâches de projet restent dans le projet.
+  function tachesG() { const d = load(); d.taches = d.taches || []; return d.taches; }
+  function addTacheG(t, silent) {
+    const x = { id: uid('t'), titre: t.titre, description: t.description || '', echeance: t.echeance || '', priorite: t.priorite || 'normale', assigne: t.assigne || '', contact: t.contact || '', dossier: t.dossier || '', fait: false, cree: now() };
+    tachesG().push(x); if (!silent) persist('Tâche ajoutée', x.titre); return x;
+  }
+  function setTacheG(tid, patch) { const x = tachesG().find(t => t.id === tid); if (!x) return null; Object.assign(x, patch); persist(patch.fait ? 'Tâche faite' : 'Tâche modifiée', x.titre); return x; }
+  function delTacheG(tid) { const d = load(); d.taches = tachesG().filter(t => t.id !== tid); persist('Tâche supprimée', ''); }
+  // Toutes les tâches, projet compris, au même format (page /taches et tableau de bord).
+  function toutesTaches() {
+    const d = load(); const out = tachesG().map(t => Object.assign({ src: 'g' }, t));
+    for (const op of Object.values(d.operations)) for (const t of op.taches) out.push(Object.assign({ src: 'op', dossier: 'op:' + op.id, priorite: 'normale' }, t, { op: op.id }));
+    return out;
+  }
+
   /* bibliothèque de ratios sourcés (cahier § 11) */
   function ratios() { const d = load(); d.ratios = d.ratios || {}; return Object.values(d.ratios).sort((a, b) => b.maj.localeCompare(a.maj)); }
   function saveRatios(r) {
@@ -303,7 +341,7 @@
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,
