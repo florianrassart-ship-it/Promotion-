@@ -25,6 +25,8 @@ function odwb(u) {
     const L = (a, b, prov, wal) => [{ ins: 92094, type_entite: 'Commune', periode: '2026-01-01', ...a }, { ins: 92035, type_entite: 'Commune', periode: '2026-01-01', ...b }, { ins: 90000, type_entite: 'Province', periode: '2026-01-01', ...prov }, { ins: 3000, type_entite: 'Région', periode: '2026-01-01', ...wal }];
     if (id === '223200') return L({ nombre_de_menages_prives: 1000, nombre_de_personnes_vivant_dans_un_menage_prive: 2000 }, { nombre_de_menages_prives: 100, nombre_de_personnes_vivant_dans_un_menage_prive: 300 }, {}, {});
     if (id === '244401') return L({ part_des_menages_de_type_homme_isole: '20', part_des_menages_de_type_femme_isolee: '22' }, { part_des_menages_de_type_homme_isole: '10', part_des_menages_de_type_femme_isolee: '10' }, {}, {});
+    if (id === '200300') return [{ ins: 92094, entite: 'Namur', periode: '2026-01-01', population_totale: 3700, nombre_d_hommes_de_0_17_ans_dans_la_population_totale: '350', nombre_de_femmes_de_0_17_ans_dans_la_population_totale: '350', nombre_d_hommes_de_65_ans_dans_la_population_totale: '400', nombre_de_femmes_de_65_ans_dans_la_population_totale: '340' }, { ins: 92035, entite: 'La Bruyère', periode: '2026-01-01', population_totale: 300 }];
+    if (id === '234002') return [{ ins: 92094, periode: '2023', prix_median_des_appartements: 230000, premier_quartile_du_prix_des_appartements: 190000, troisieme_quartile_du_prix_des_appartements: 280000, nombre_de_transactions_des_appartements: 412, prix_median_des_maisons_4_facades: 390000, nombre_de_transactions_des_maisons_4_facades: 7 }];
     if (id === '831101') return L({ revenu_median_par_declaration: 24000, periode: '2023' }, { revenu_median_par_declaration: 30000, periode: '2023' }, { revenu_median_par_declaration: 26000, periode: '2023' }, { revenu_median_par_declaration: 25500, periode: '2023' });
     return null;
   }
@@ -44,9 +46,11 @@ function odwb(u) {
   return null;
 }
 const types = { '.json': 'application/json', '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+let NOSB = false;
 const srv = http.createServer((q, r) => {
   if (q.url.startsWith('/api/spw')) { const o = spw(decodeURIComponent(q.url)); r.writeHead(o ? 200 : 404, { 'content-type': 'application/json' }); return r.end(J(o || {})); }
   const u = q.url.split('?')[0];
+  if (NOSB && u.startsWith('/data/statbel/')) { r.writeHead(404); return r.end(); }
   const f = u.startsWith('/data/statbel/') ? path.join(SB, u.replace('/data/statbel/', '')) : path.join(ROOT, u.replace(/^\/$/, '/index.html'));
   fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(b); });
 }).listen(8773);
@@ -103,6 +107,19 @@ const U = 'http://localhost:8773/', step = t => console.log('✓ ' + t);
   const o = await p.evaluate(() => { const W = document.documentElement.clientWidth; return { sw: document.documentElement.scrollWidth, W, inner: [...document.querySelectorAll('#opBody .scroll, #opBody table')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.className + ' ' + e.scrollWidth + '>' + e.clientWidth) }; });
   assert.ok(o.sw <= o.W && !o.inner.length, 'débordement : ' + JSON.stringify(o));
   step('aucun débordement à 1280 px');
+
+  // Fichiers Statbel absents : repli automatique sur l'IWEPS WalStat, signalé
+  NOSB = true; await p.evaluate(() => location.reload()); await p.waitForSelector('text=Marché immobilier', { timeout: 10000 });
+  const t2 = (await p.textContent('#opBody')).replace(/\s+/g, ' ');
+  for (const s of ['Fichiers Statbel détaillés pas encore importés', 'IWEPS WalStat (Statbel), population par classes d\'âges', '4 000', '65 ans et plus', 'Non publiée par cette source', '230 000', '2023 · 412 ventes', 'échantillon faible', 'IWEPS WalStat (Statbel, SPF Finances), prix de l\'immobilier résidentiel', 'pas encore importés'])
+    assert.ok(t2.includes(s), 'repli affiché : ' + s);
+  assert.ok(!t2.includes('source indisponible'), 'aucune source en panne pendant le repli');
+  await p.click('[data-useprix="appartements"]'); await p.waitForSelector('#mhS'); await p.click('#mhOk'); await p.waitForTimeout(150);
+  assert.ok((await p.evaluate(() => JSON.parse(localStorage.getItem('terralis-hyp-src')).prixAppart.label)).startsWith('IWEPS WalStat (Statbel) 2023, Namur'));
+  const o2 = await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  assert.ok(o2, 'débordement en repli');
+  NOSB = false;
+  step('fichiers Statbel absents : repli IWEPS WalStat signalé, sources et années affichées, hypothèse sourcée');
 
   // Source en panne : message, aucune valeur inventée
   await ctx.unroute(/odwb\.be/); await ctx.route(/odwb\.be/, r => r.fulfill({ status: 503, body: '' }));

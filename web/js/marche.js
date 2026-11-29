@@ -115,8 +115,47 @@ export async function localiser(capakeys) {
   return { x, y, lon, lat, ins: com.attributes.ADMUKEY, commune: com.attributes.NAMEFRE || com.attributes.NAMEGER, n: l72.length, date: today() };
 }
 
-export async function statbel(ins) { return getJSON(`data/statbel/communes/${ins}.json`); }
-export async function statbelIndex() { return getJSON('data/statbel/index.json'); }
+// Fichiers Statbel préparés par scripts/statbel.mjs. S'ils manquent (Statbel bloque les téléchargements automatiques),
+// repli sur les mêmes chiffres Statbel republiés par l'IWEPS WalStat : sans secteur statistique, sans semestre ni terrains,
+// avec d'autres classes d'âges. Le repli est signalé à l'écran et chaque chiffre garde sa source.
+export async function statbel(ins) {
+  try { return await getJSON(`data/statbel/communes/${ins}.json`); }
+  catch (e) { const r = await getJSON(ODWB + WS_PRIX.id + '/exports/json?' + new URLSearchParams({ where: `ins=${+ins}`, select: ['ins', 'periode', ...prixChamps()].join(',') })); return communePrixWalstat(ins, r, e); }
+}
+export async function statbelIndex() {
+  try { return await getJSON('data/statbel/index.json'); }
+  catch (e) { const r = await getJSON(ODWB + WS_POP.id + '/exports/json?' + new URLSearchParams({ where: 'type_entite="Commune"', select: ['ins', 'entite', 'periode', 'population_totale', ...popChamps()].join(',') })); return indexWalstat(r, e); }
+}
+export const WS_PRIX = { id: '234002', titre: 'IWEPS WalStat (Statbel, SPF Finances), prix de l\'immobilier résidentiel' };
+export const WS_POP = { id: '200300', titre: 'IWEPS WalStat (Statbel), population par classes d\'âges' };
+export const AGES_WS = ['0-17', '18-24', '25-49', '50-64', '65+'];
+const WS_TYPES = { appartements: 'des_appartements', maisons: 'des_maisons_tous_types_confondus', maisons_2_3: 'des_maisons_2_ou_3_facades', maisons_4: 'des_maisons_4_facades' };
+const prixChamps = () => Object.values(WS_TYPES).flatMap(t => [`nombre_de_transactions_${t}`, `premier_quartile_du_prix_${t}`, `prix_median_${t}`, `troisieme_quartile_du_prix_${t}`]);
+const popChamps = () => AGES_WS.flatMap(a => ['hommes', 'femmes'].map(s => `nombre_d${s === 'hommes' ? '_' : 'e_'}${s}_de_${a.replace('-', '_').replace('+', '')}_ans_dans_la_population_totale`));
+const PROVINCES = { 2: ['20002', 'Province du Brabant wallon'], 5: ['50000', 'Province de Hainaut'], 6: ['60000', 'Province de Liège'], 8: ['80000', 'Province de Luxembourg'], 9: ['90000', 'Province de Namur'] };
+export const provinceDe = ins => PROVINCES[String(ins)[0]] || [null, null];
+const num = v => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
+// Même forme que les fichiers Statbel (lignes [année, période, type, ventes, p25, p50, p75]).
+export function communePrixWalstat(ins, records, cause) {
+  const prix = [];
+  for (const r of records || []) for (const [k, t] of Object.entries(WS_TYPES)) {
+    const p50 = num(r[`prix_median_${t}`]); if (p50 == null) continue;
+    prix.push([+String(r.periode).slice(0, 4), 'Y', k, num(r[`nombre_de_transactions_${t}`]), num(r[`premier_quartile_du_prix_${t}`]), p50, num(r[`troisieme_quartile_du_prix_${t}`])]);
+  }
+  const ans = [...new Set(prix.map(r => r[0]))].sort();
+  return { ins: String(ins), repli: { cause: String(cause && cause.message || cause || '') }, prix, secteurs: [], terrains: null,
+    sources: { prix: { titre: WS_PRIX.titre, page: ODWB_PAGE(WS_PRIX.id), periode: ans.length ? `ventes ${ans.join(', ')}` : null } } };
+}
+export function indexWalstat(records, cause) {
+  const communes = {}; let an = null;
+  for (const r of records || []) {
+    const ins = String(r.ins), y = +String(r.periode).slice(0, 4), [prov, provNom] = provinceDe(ins); an = an || y;
+    const ages = Object.fromEntries(AGES_WS.map(a => { const k = a.replace('-', '_').replace('+', ''); return [a, (num(r[`nombre_d_hommes_de_${k}_ans_dans_la_population_totale`]) || 0) + (num(r[`nombre_de_femmes_de_${k}_ans_dans_la_population_totale`]) || 0)]; }));
+    communes[ins] = { nom: r.entite, province: prov, provinceNom: provNom, population: { [y]: { total: num(r.population_totale) || 0, ages } } };
+  }
+  return { repli: { cause: String(cause && cause.message || cause || '') }, ages: AGES_WS, communes,
+    sources: { structure: { titre: WS_POP.titre, page: ODWB_PAGE(WS_POP.id), periode: an ? `1er janvier ${an}` : null } } };
+}
 
 // IWEPS WalStat (sur l'ODWB) : un enregistrement par commune pour la dernière période, plus la Wallonie en référence.
 const WALSTAT = {
@@ -144,13 +183,13 @@ export async function communesDansRayon(x, y, m) {
   return f.map(o => String(o.attributes.ADMUKEY));
 }
 // Agrège la population Statbel d'un ensemble de communes (sommes ; l'évolution n'utilise que les communes présentes aux deux dates).
-export function agregerPop(ins, idx) {
+export function agregerPop(ins, idx, bandes = AGES_L) {
   const ys = new Set(); ins.forEach(i => Object.keys((idx[i] || {}).population || {}).forEach(y => ys.add(+y)));
   const an = Math.max(...ys), an0 = Math.min(...ys);
-  const out = { total: 0, ages: Object.fromEntries(AGES_L.map(k => [k, 0])), evol: null, sansHisto: 0 }; let n1 = 0, n0 = 0;
+  const out = { total: 0, ages: Object.fromEntries(bandes.map(k => [k, 0])), evol: null, sansHisto: 0 }; let n1 = 0, n0 = 0;
   for (const i of ins) {
     const p = (idx[i] || {}).population; if (!p || !p[an]) continue;
-    out.total += p[an].total; AGES_L.forEach(k => { out.ages[k] += p[an].ages[k] || 0; });
+    out.total += p[an].total; bandes.forEach(k => { out.ages[k] += p[an].ages[k] || 0; });
     if (an0 < an && p[an0]) { n1 += p[an].total; n0 += p[an0].total; } else if (an0 < an) out.sansHisto++;
   }
   if (n0) out.evol = n1 / n0 - 1;
@@ -177,13 +216,14 @@ export async function echelles(loc, r2) {
     { lib: me.provinceNom || 'Province', ins: prov, k: 'province' }, { lib: 'Wallonie', ins: Object.keys(idx), k: 'wallonie' },
   ];
   let an = null, an0 = null;
-  E.forEach(e => { const a = agregerPop(e.ins, idx); e.pop = a.pop; an = an || a.an; an0 = an0 || a.an0; });
+  const bandes = I.ages || AGES_L;
+  E.forEach(e => { const a = agregerPop(e.ins, idx, bandes); e.pop = a.pop; an = an || a.an; an0 = an0 || a.an0; });
   const [MEN, TYP, REV] = await Promise.all([
     settle(walstatTout('menages', ['nombre_de_menages_prives', 'nombre_de_personnes_vivant_dans_un_menage_prive'])),
     settle(walstatTout('types', WALSTAT.types.champs)),
     settle(walstatTout('revenus', ['revenu_median_par_declaration'])),
   ]);
-  const out = { echelles: E, an, an0, rayon2: r2, limites: { titre: 'SPW, limites administratives des communes (sélection par rayon)', url: 'https://geoservices.wallonie.be/arcgis/rest/services/LIMITES/LIMITES_ADMINISTRATIVES/MapServer/3', date: today() } };
+  const out = { echelles: E, an, an0, ages: bandes, repli: I.repli || null, sources: I.sources || {}, rayon2: r2, limites: { titre: 'SPW, limites administratives des communes (sélection par rayon)', url: 'https://geoservices.wallonie.be/arcgis/rest/services/LIMITES/LIMITES_ADMINISTRATIVES/MapServer/3', date: today() } };
   if (MEN.ok) { out.men = { an: MEN.v.an }; E.forEach(e => { const s = agregerWalstat(e.ins, MEN.v.com, ['nombre_de_menages_prives', 'nombre_de_personnes_vivant_dans_un_menage_prive']); e.men = { menages: s.nombre_de_menages_prives || null, personnes: s.nombre_de_personnes_vivant_dans_un_menage_prive || null }; }); }
   else { out.menErr = MEN.e; E.forEach(e => { e.men = {}; }); }
   if (TYP.ok && MEN.ok) {
@@ -270,7 +310,10 @@ export async function render(el, ctx) {
     settle(lotissements(loc.x, loc.y)), settle(permisUniqueCommercial(loc.lon, loc.lat)), settle(pebNeufs(loc.ins)), settle(activiteUrba(loc.ins)),
   ]);
   const sb = SB.ok ? SB.v : null, S = sb && sb.sources || {};
-  const srcSB = (k, extra) => S[k] && { titre: S[k].titre, url: S[k].page, periode: [S[k].periode, extra].filter(Boolean).join(' · '), date: null };
+  const srcOf = (o, k, extra) => o && o[k] && { titre: o[k].titre, url: o[k].page, periode: [o[k].periode, extra].filter(Boolean).join(' · '), date: null };
+  const srcSB = (k, extra) => srcOf(S, k, extra);
+  const repli = (sb && sb.repli) || (ECH.ok && ECH.v.repli);
+  const avisRepli = repli ? `<div class="alert info" style="margin-top:8px"><span><b>Fichiers Statbel détaillés pas encore importés.</b> Les prix et la population viennent des mêmes chiffres Statbel republiés par l'IWEPS (WalStat) : pas de détail par secteur statistique, ni de semestre, ni d'évolution sur 10 ans, et des classes d'âges différentes.</span></div>` : '';
   const head = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>${esc(loc.commune)} <span class="faint small">· INS ${esc(loc.ins)}</span></h3><span class="badge st-ok">Données publiques en direct</span></div>
    <p class="small muted" style="margin:0">Commune et centre des ${loc.n} parcelle(s) établis par le SPW (plan parcellaire 2025, limites administratives). Ces statistiques sont des agrégats publics publiés avec retard : l'année de chaque chiffre est indiquée. Elles sont indicatives et ne remplacent ni une étude de marché ni l'avis de la commune.</p></div>`;
 
@@ -281,28 +324,28 @@ export async function render(el, ctx) {
   const pc = v => v == null ? '—' : fmt(v, 1) + ' %';
   const cols = E ? E.echelles : [];
   const ligne = (lib, f, cls = 'n') => `<tr><th>${lib}</th>${cols.map(c => `<td class="${cls}">${f(c)}</td>`).join('')}</tr>`;
-  const ageL = k => k === '80+' ? '80 ans et plus' : k.replace('-', ' à ') + ' ans';
-  const demo = `<div class="card"><div class="card-h"><h3>Démographie et territoire</h3><label class="small" style="display:flex;align-items:center;gap:6px">Second rayon <input id="mkR2" type="number" min="6" max="50" step="1" value="${E ? E.rayon2 : rayon2()}" style="width:5em"> km</label></div>
+  const ageL = k => k.endsWith('+') ? k.slice(0, -1) + ' ans et plus' : k.replace('-', ' à ') + ' ans';
+  const demo = `<div class="card"><div class="card-h"><h3>Démographie et territoire</h3><label class="small" style="display:flex;align-items:center;gap:6px">Second rayon <input id="mkR2" type="number" min="6" max="50" step="1" value="${E ? E.rayon2 : rayon2()}" style="width:5em"> km</label></div>${avisRepli}
    ${E ? `<div class="scroll"><table class="kv ech"><thead><tr><th></th>${cols.map(c => `<th class="n">${esc(c.lib)}</th>`).join('')}</tr></thead><tbody>
     ${ligne('Communes comprises', c => c.ins.length ? `${fmt(c.ins.length)}` : '—')}
     ${ligne(`Population au 1er janvier ${E.an}`, c => nb(c.pop.total))}
-    ${ligne(`Évolution depuis ${E.an0} <span class="xs faint">calcul Terralis</span>`, c => c.pop.evol == null ? '<span class="muted">À confirmer</span>' : pctTxt(c.pop.evol) + (c.pop.sansHisto ? `<div class="xs faint">${c.pop.sansHisto} commune(s) sans historique exclue(s)</div>` : ''))}
-    ${AGES_L.map(k => ligne(ageL(k), c => c.pop.total ? pc(c.pop.ages[k] / c.pop.total * 100) : '—')).join('')}
+    ${E.an0 === E.an ? ligne('Évolution sur 10 ans', () => '<span class="muted">Non publiée par cette source</span>', '') : ligne(`Évolution depuis ${E.an0} <span class="xs faint">calcul Terralis</span>`, c => c.pop.evol == null ? '<span class="muted">À confirmer</span>' : pctTxt(c.pop.evol) + (c.pop.sansHisto ? `<div class="xs faint">${c.pop.sansHisto} commune(s) sans historique exclue(s)</div>` : ''))}
+    ${E.ages.map(k => ligne(ageL(k), c => c.pop.total ? pc(c.pop.ages[k] / c.pop.total * 100) : '—')).join('')}
     ${E.men ? ligne(`Ménages privés (${E.men.an})`, c => nb(c.men.menages)) + ligne('Taille moyenne des ménages', c => c.men.menages ? fmt(c.men.personnes / c.men.menages, 2) : '—') : ''}
     ${E.typ ? ligne('Personnes isolées', c => pc(c.typ.isoles)) + ligne('Ménages avec enfant(s)', c => pc(c.typ.enfants)) : ''}
     ${E.rev ? ligne(`Revenu médian par déclaration (revenus ${E.rev.an})`, c => c.rev.officiel != null ? eur(c.rev.officiel) : c.rev.min != null && c.rev.min === c.rev.max ? eur(c.rev.min) : c.rev.min != null ? `<span class="small">${eur(c.rev.min)} à ${eur(c.rev.max)}</span><div class="xs faint">écart entre communes</div>` : '—') : ''}
    </tbody></table></div>
    <p class="xs faint" style="margin:6px 0 0">Rayons mesurés depuis le centre des parcelles : une commune est comprise dès que son territoire touche le cercle (limites SPW). Les totaux et parts des zones additionnent les communes (calcul Terralis) ; un revenu médian ne s'additionne pas, d'où l'écart entre communes.</p>
-   ${src(srcSB('structure'))}${E.men ? src({ ...WS_SRC('menages'), periode: String(E.men.an) }) : ko('IWEPS, ménages', E.menErr)}${E.typ ? src({ ...WS_SRC('types'), periode: String(E.typ.an) }) : ''}${E.rev ? src({ ...WS_SRC('revenus'), periode: `revenus ${E.rev.an}` }) : ''}${src(E.limites)}`
+   ${src(srcOf(E.sources, 'structure'))}${E.men ? src({ ...WS_SRC('menages'), periode: String(E.men.an) }) : ko('IWEPS, ménages', E.menErr)}${E.typ ? src({ ...WS_SRC('types'), periode: String(E.typ.an) }) : ''}${E.rev ? src({ ...WS_SRC('revenus'), periode: `revenus ${E.rev.an}` }) : ''}${src(E.limites)}`
      : ko('Démographie', ECH.e)}
    <h4 style="margin:16px 0 6px">Secteur statistique du projet</h4>
    ${sect ? `<table class="kv"><tr><th>Secteur</th><td>${esc(sect.nom || '')} <span class="xs faint">${esc(sect.code)}</span></td></tr><tr><th>Population</th><td class="n">${nb(sect.population)}${sect.ha ? ` <span class="xs faint">${fmt(sect.population / sect.ha * 100)} hab./km² (calcul Terralis)</span>` : ''}</td></tr>
      ${sect.revenus && sect.revenus[0] ? `<tr><th>Revenu net imposable médian (revenus ${sect.revenus[0].annee})</th><td class="n">${eur(sect.revenus[0].median)}${rangs && rangs.n > 1 ? ` <span class="xs faint">${rangs.rang}e sur ${rangs.n} secteurs de la commune</span>` : ''}</td></tr><tr><th>Déclarations</th><td class="n">${nb(sect.revenus[0].declarations)}</td></tr>` : '<tr><th>Revenus</th><td class="muted">Non publiés (secret statistique)</td></tr>'}</table>${src(srcSB('population'))}${sect.revenus ? src(srcSB('revenus')) : ''}`
-      : `<p class="small muted">${sb ? 'Le centre des parcelles ne tombe dans aucun secteur publié.' : 'Fichier Statbel des secteurs indisponible.'}</p>`}</div>`;
+      : `<p class="small muted">${repli ? 'Le détail par secteur statistique (population, revenus) n\'est disponible qu\'avec les fichiers Statbel, pas encore importés.' : sb ? 'Le centre des parcelles ne tombe dans aucun secteur publié.' : 'Fichier Statbel des secteurs indisponible.'}</p>`}</div>`;
 
   /* 2. marché */
   const px = sb ? resumePrix(sb.prix || []) : {}, tb = sb ? resumeTerrains(sb.terrains) : null;
-  const hypSrc = (txt, an) => `Statbel ${an}, ${loc.commune}${txt ? ` (${txt})` : ''}`;
+  const hypSrc = (txt, an) => `${sb && sb.repli ? 'IWEPS WalStat (Statbel)' : 'Statbel'} ${an}, ${loc.commune}${txt ? ` (${txt})` : ''}`;
   const rowsPx = Object.entries(px).map(([k, v]) => { const a = v.annuel, s = v.semestre; return `<tr><td>${TYPES[k]}</td>
     <td class="n">${a ? `${eur(a.p50)}<div class="xs faint">${a.annee} · ${nb(a.n)} ventes${a.faible ? ' · <span class="badge st-check plain">échantillon faible</span>' : ''}</div>` : '—'}</td>
     <td class="n">${a ? `${eur(a.p25)} à ${eur(a.p75)}` : '—'}</td><td class="n">${pctTxt(v.evol1)}<div class="xs faint">5 ans : ${pctTxt(v.evol5)}</div></td>
@@ -310,12 +353,12 @@ export async function render(el, ctx) {
     <td>${(a || s) && (a || s).p50 ? `<button class="sm" data-useprix="${k}">Utiliser comme hypothèse</button>` : ''}</td></tr>`; }).join('');
   const marche = `<div class="card"><div class="card-h"><h3>Marché immobilier</h3><span class="badge st-calc">Prix de transaction, pas des prix affichés</span></div>
    <p class="small muted" style="margin:0 0 8px">Prix réellement payés dans les actes (SPF Finances, via Statbel), biens existants et neufs confondus, par logement entier. Ce ne sont ni des prix demandés dans les annonces, ni des estimations, ni des prix du neuf au m².</p>
-   ${SB.ok ? (rowsPx ? `<div class="scroll"><table class="stack"><thead><tr><th>Type</th><th class="n">Prix médian</th><th class="n">25 % à 75 %</th><th class="n">Sur 1 an</th><th class="n">Dernier semestre</th><th></th></tr></thead><tbody>${rowsPx}</tbody></table></div>${src(srcSB('prix'))}` : '<p class="small muted">Aucune vente publiée pour cette commune.</p>') : ko('Statbel, prix', SB.e)}
+   ${SB.ok ? (rowsPx ? `<div class="scroll"><table class="stack"><thead><tr><th>Type</th><th class="n">Prix médian</th><th class="n">25 % à 75 %</th><th class="n">Sur 1 an</th><th class="n">Dernier semestre</th><th></th></tr></thead><tbody>${rowsPx}</tbody></table></div>${src(srcSB('prix'))}` : '<p class="small muted">Aucune vente publiée pour cette commune.</p>') : ko('Prix de transaction (Statbel et IWEPS)', SB.e)}
    <h4 style="margin:16px 0 6px">Terrains à bâtir</h4>
    ${tb ? `<table class="kv"><tr><th>Prix moyen au m² (${tb.annee})</th><td class="n">${fmt(tb.prix, 2)} €/m² <span class="xs faint">1 an : ${pctTxt(tb.evol1)}</span></td></tr></table>
      <div class="alert warn" style="margin-top:8px"><span><b>Ordre de grandeur, pas une estimation.</b> Statbel ne publie plus ce prix par commune après ${tb.annee}, et le nombre de ventes n'est pas diffusé dans cette série : le chiffre est ancien et ne vaut pas prix d'un terrain pour promoteur. Préférez une référence de l'équipe ci-dessous.</span></div>
      <p style="margin:8px 0 0"><button class="sm" data-useterrain="1">Utiliser comme hypothèse malgré tout</button></p>${src(srcSB('terrains'))}`
-      : `<p class="small muted">Aucun prix de terrain à bâtir publié pour cette commune.</p>`}
+      : `<p class="small muted">${sb && sb.repli ? 'Le prix des terrains à bâtir n\'est disponible qu\'avec les fichiers Statbel, pas encore importés.' : 'Aucun prix de terrain à bâtir publié pour cette commune.'}</p>`}
    ${LOG.ok || AUT.ok ? `<h4 style="margin:16px 0 6px">Parc et production de logements</h4><table class="kv">
      ${LOG.ok && LOG.v.com ? `<tr><th>Appartements dans le parc (${esc(String(LOG.v.periode).slice(0, 4))})</th><td class="n">${pc(LOG.v.com.part_de_buildings_et_immeubles_a_appartements_parmi_les_logements)} <span class="xs faint">Wallonie ${pc(LOG.v.wal && LOG.v.wal.part_de_buildings_et_immeubles_a_appartements_parmi_les_logements)}</span></td></tr>` : ''}
      ${AUT.ok && AUT.v.com ? `<tr><th>Appartements parmi les logements neufs autorisés (${esc(String(AUT.v.periode).slice(0, 4))})</th><td class="n">${pc(AUT.v.com.part_d_appartements_parmi_les_logements_autorises_nouvelles_constructions)} <span class="xs faint">Wallonie ${pc(AUT.v.wal && AUT.v.wal.part_d_appartements_parmi_les_logements_autorises_nouvelles_constructions)}</span></td></tr>` : ''}</table>${LOG.ok ? src(LOG.v.source) : ''}${AUT.ok ? src(AUT.v.source) : ''}` : ''}

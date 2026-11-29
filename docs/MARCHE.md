@@ -15,5 +15,7 @@
 
 « Utiliser comme hypothèse » enregistre la valeur dans les hypothèses du bilan avec sa source (« Statbel 2025, Namur (médiane appartements ÷ 85 m²) » ou « Référence interne, 12/2026 »), visible à côté du champ ; une saisie manuelle retire la source.
 
+**Repli automatique.** Statbel bloque aujourd'hui les téléchargements depuis les serveurs GitHub (protection anti-robots) : l'action mensuelle s'arrête alors sans erreur. Tant que `web/data/statbel` est vide, l'onglet reprend les mêmes chiffres Statbel republiés par l'IWEPS WalStat sur l'ODWB, en direct : population par âge (`200300`, classes 0-17, 18-24, 25-49, 50-64, 65 ans et plus, dernière année seulement) et prix de transaction annuels par type (`234002`). Le repli est signalé à l'écran ; il n'offre ni secteur statistique, ni semestre, ni terrains à bâtir, ni évolution sur 10 ans.
+
 Préparer les fichiers à la main : télécharger et décompresser les fichiers Statbel dans un dossier, puis `node scripts/statbel.mjs <dossier>`.
 Tests : `node tests/marche.test.mjs` et `node tests/e2e/marche.cjs` (sources simulées).

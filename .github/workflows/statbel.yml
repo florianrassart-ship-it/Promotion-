@@ -22,7 +22,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      # Si Statbel refuse le téléchargement (protection anti-robots), on s'arrête sans erreur : le site garde
+      # les fichiers déjà importés ou, à défaut, se replie sur les chiffres de l'IWEPS WalStat.
       - name: Télécharger les fichiers ouverts de Statbel
+        id: dl
+        continue-on-error: true
         run: |
           set -e
           mkdir -p /tmp/statbel && cd /tmp/statbel
@@ -45,8 +49,10 @@ jobs:
           done
           ls -lR /tmp/statbel | grep -Ei 'txt|csv|geojson' | head
       - name: Préparer les fichiers par commune
+        if: steps.dl.outcome == 'success'
         run: node --max-old-space-size=6144 scripts/statbel.mjs /tmp/statbel web/data/statbel
       - name: Enregistrer s'il y a du nouveau
+        if: steps.dl.outcome == 'success'
         run: |
           # La date de génération change à chaque passage : on ne compare que les données.
           if git diff --quiet -I '"genere"' -- web/data/statbel && [ -z "$(git ls-files --others --exclude-standard web/data/statbel)" ]; then echo "Aucune donnée nouvelle"; exit 0; fi

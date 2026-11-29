@@ -62,3 +62,15 @@ const a = M.agregerPop(['92094', '92035', '99999'], idx);
 assert.equal(a.pop.total, 4000); assert.ok(Math.abs(a.pop.evol - (4000 / 3380 - 1)) < 1e-9); assert.equal(a.an, 2026); assert.equal(a.an0, 2016);
 assert.deepEqual(M.agregerWalstat(['92094', '1'], { 92094: { x: '3' } }, ['x']), { x: 3 });
 console.log('✓ agrégation des communes pour les rayons et la province');
+
+// repli IWEPS WalStat quand les fichiers Statbel ne sont pas importés
+const wsIdx = M.indexWalstat([
+  { ins: 92094, entite: 'Namur', periode: '2026-01-01', population_totale: 1000, nombre_d_hommes_de_0_17_ans_dans_la_population_totale: '100', nombre_de_femmes_de_0_17_ans_dans_la_population_totale: '110', nombre_d_hommes_de_65_ans_dans_la_population_totale: '90', nombre_de_femmes_de_65_ans_dans_la_population_totale: '110' },
+  { ins: 25005, entite: 'Beauvechain', periode: '2026-01-01', population_totale: 500 }], new Error('HTTP 404'));
+assert.deepEqual(wsIdx.ages, M.AGES_WS); assert.equal(wsIdx.communes['92094'].province, '90000'); assert.equal(wsIdx.communes['25005'].provinceNom, 'Province du Brabant wallon');
+const wa = M.agregerPop(['92094', '25005'], wsIdx.communes, wsIdx.ages);
+assert.equal(wa.pop.total, 1500); assert.equal(wa.pop.ages['0-17'], 210); assert.equal(wa.pop.ages['65+'], 200); assert.equal(wa.pop.evol, null, 'une seule année : pas d\'évolution inventée');
+const wp = M.communePrixWalstat('92094', [{ periode: '2023', prix_median_des_appartements: 230000, nombre_de_transactions_des_appartements: 412, premier_quartile_du_prix_des_appartements: 190000, troisieme_quartile_du_prix_des_appartements: 280000, prix_median_des_maisons_4_facades: null }]);
+assert.deepEqual(wp.prix, [[2023, 'Y', 'appartements', 412, 190000, 230000, 280000]]); assert.ok(wp.repli); assert.deepEqual(wp.secteurs, []);
+assert.equal(M.resumePrix(wp.prix).appartements.annuel.p50, 230000);
+console.log('✓ repli IWEPS WalStat : population par âge, province, prix médians au même format');
