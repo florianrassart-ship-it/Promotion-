@@ -3,7 +3,8 @@
 // Sécurité : GET uniquement, liste blanche de chemins (lecture des services publics), cache 24 h.
 
 const UPSTREAM = 'https://geoservices.wallonie.be';
-const ALLOWED = /^\/arcgis\/rest\/services\/[A-Za-z0-9_]+(\/[A-Za-z0-9_]+)?\/MapServer(\/\d+)?(\/query)?$/;
+// Lecture : requêtes et images (export, pour la vue aérienne enregistrée en galerie) ; projection de points (GPS des photos).
+const ALLOWED = /^\/arcgis\/rest\/services\/(?:[A-Za-z0-9_]+(\/[A-Za-z0-9_]+)?\/MapServer(\/\d+)?(\/query)?|[A-Za-z0-9_]+(\/[A-Za-z0-9_]+)?\/MapServer\/export|Utilities\/Geometry\/GeometryServer\/project)$/;
 const TTL = 86400;
 
 export function cors(h = new Headers()) {
@@ -22,7 +23,7 @@ export async function onRequest({ request, waitUntil }) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const key = new Request(target, { method: 'GET' });
   if (cache) { const hit = await cache.match(key); if (hit) return hit; }
-  const up = await fetch(target, { headers: { 'Accept': 'application/json' }, cf: { cacheTtl: TTL } });
+  const up = await fetch(target, { headers: { 'Accept': /\/export$/.test(path) ? 'image/*' : 'application/json' }, cf: { cacheTtl: TTL } });
   const h = cors(new Headers({ 'Content-Type': up.headers.get('Content-Type') || 'application/json' }));
   h.set('Cache-Control', up.ok ? `public, max-age=${TTL}` : 'no-store');
   h.set('X-Source', 'SPW geoservices.wallonie.be');

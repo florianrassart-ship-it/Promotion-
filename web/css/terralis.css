@@ -523,3 +523,17 @@ abbr.gl:focus{outline:2px solid var(--blue-600);outline-offset:1px;border-radius
 dl.glos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px;margin:8px 0 0}
 dl.glos>div{padding:8px 0;border-bottom:1px solid var(--line)}dl.glos dt{font-weight:600;color:var(--ink)}dl.glos dd{margin:2px 0 0;font-size:var(--fs-sm,13px);color:var(--text-2)}
 @media (max-width:900px){dl.glos{grid-template-columns:1fr}}
+/* Photos du site */
+.phdrop{border:1.5px dashed var(--line);border-radius:var(--r-md);padding:14px;text-align:center;color:var(--text-2);font-size:var(--fs-sm,13px);margin:10px 0 14px}
+.phdrop.on{border-color:var(--blue-600);background:rgba(61,107,161,.06)}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.ph{margin:0;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--surface)}
+.ph.cov{border-color:#d4a017;box-shadow:0 0 0 2px rgba(212,160,23,.35)}
+.phimg{position:relative;aspect-ratio:4/3;background:var(--subtle)}.phimg img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.phn{position:absolute;left:6px;top:6px;background:rgba(30,43,59,.75);color:#fff;font-size:11px;font-weight:600;border-radius:9px;padding:1px 7px}
+.phstar{position:absolute;right:6px;top:6px;width:30px;height:30px;min-height:0;padding:0;border-radius:15px;border:0;background:rgba(255,255,255,.9);color:#b8860b;font-size:17px;line-height:30px;box-shadow:var(--sh-1)}
+.ph figcaption{padding:8px 10px}.ph figcaption input,.ph figcaption select{min-width:0;width:100%}
+.phplan{width:100%;max-width:600px;height:auto;display:block;border-radius:var(--r-md);margin-top:6px}.phplan .pp{cursor:pointer}
+dialog.phfull{width:min(1200px,96vw);max-height:94vh;padding:0;background:#111;border:0}
+dialog.phfull img{display:block;max-width:100%;max-height:82vh;margin:0 auto;object-fit:contain}
+dialog.phfull .phcap{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;color:#eee;font-size:13px}
