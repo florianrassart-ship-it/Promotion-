@@ -81,7 +81,8 @@ export async function searchAddress(txt, fetchFn) {
   if (a.rue.length < 3) return [];
   const w = [`UPPER(RUE_NM) LIKE '%${likeFold(a.rue)}%'`, 'ADR_FIN IS NULL'];
   if (a.numero) w.push(`ADR_NUMERO='${a.numero.replace(/'/g, "''")}'`);
-  if (/^\d{4}$/.test(a.localite)) w.push(`CODE_POSTAL='${a.localite}'`);
+  const cpl = a.localite.match(/^(\d{4})\b/); // « 5000 Namur » : le code postal suffit et évite les variantes du nom
+  if (cpl) w.push(`CODE_POSTAL='${cpl[1]}'`);
   else if (a.localite) w.push(`(UPPER(COM_NM) LIKE '%${likeFold(a.localite)}%' OR UPPER(ZONE_ADRES) LIKE '%${likeFold(a.localite)}%')`);
   const f = await query('adresses', { where: w.join(' AND '), outFields: 'ADR_NUMERO,ADR_BTE,RUE_NM,CODE_POSTAL,COM_NM,COM_INS',
     returnGeometry: 'true', outSR: '31370', resultRecordCount: '20', orderByFields: 'COM_NM,RUE_NM,ADR_NUMERO' }, fetchFn);

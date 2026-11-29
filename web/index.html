@@ -720,13 +720,44 @@ function quickActions(){const ps=selection();if(!ps.length)return '';const one=p
 
 /* ---------- Opportunités ---------- */
 let oppView='table',oppF={statut:'',commune:'',min:'',q:'',tri:'maj'};
+/* ---------- Import en masse de parcelles (cahier § 29, ajouts V1) ---------- */
+let IMP=null;
+window.importDialog=async()=>{IMP=IMP||await import('./js/importcsv.js');let res=[],nom='';
+ const d=dialog('Importer des parcelles',`<p class="small muted" style="margin-top:0">Fichier CSV d'un apporteur d'affaires : une colonne de CaPaKey, ou des adresses (rue, numéro, code postal, commune). Chaque ligne est vérifiée au cadastre du SPW ; rien n'est deviné.</p>
+  <label class="btn ghost sm" style="cursor:pointer">${ic('plus')}Choisir un fichier CSV<input type="file" id="imF" accept=".csv,.txt,text/csv" hidden></label> <span class="small" id="imFn"></span>
+  <label for="imT" style="margin-top:10px">Ou collez les lignes</label><textarea id="imT" rows="4" placeholder="92322D0030/00_000&#10;Rue de Fer 25, 5000 Namur"></textarea>
+  <div class="row" style="margin-top:8px"><button type="button" class="sm" id="imGo">Vérifier les lignes</button><span class="xs faint" id="imP"></span></div><div id="imR" style="margin-top:10px"></div>`,`<button value="ok" id="imOk" disabled>Importer</button>`);
+ (d.querySelector('.dlg')||d).classList.add('wide');
+ d.querySelector('#imF').onchange=async e=>{const f=e.target.files[0];if(!f)return;nom=f.name;d.querySelector('#imFn').textContent=f.name;d.querySelector('#imT').value=await f.text();};
+ const draw=()=>{const ok=res.filter(r=>r.rec),ks=[...new Set(ok.map(r=>r.rec.capakey))];
+  d.querySelector('#imR').innerHTML=res.length?`<div class="scroll" style="max-height:300px"><table class="stack"><thead><tr><th>Ligne</th><th>Saisie</th><th>Parcelle trouvée</th><th>Statut</th></tr></thead><tbody>${res.map(r=>`<tr><td>${r.n}</td><td class="small">${esc(r.capakey||r.adresse||r.brut)}${r.note?`<div class="xs faint">${esc(r.note)}</div>`:''}</td><td>${r.rec?`<b style="font-weight:500">${esc(r.rec.capakey)}</b><div class="xs faint">${esc(r.rec.commune||'')}${r.rec.surface?' · '+m2(r.rec.surface):''}${r.rec.adresse?' · '+esc(r.rec.adresse):''}</div>`:'—'}</td><td><span class="badge ${r.rec?(r.avert?'st-check':'st-ok'):'st-bad'} plain">${esc(r.statut)}</span>${r.avert?`<div class="xs faint">${esc(r.avert)}</div>`:''}</td></tr>`).join('')}</tbody></table></div>
+   <p class="small" style="margin:10px 0 4px"><b>${ks.length}</b> parcelle${ks.length>1?'s':''} distincte${ks.length>1?'s':''} sur ${res.length} ligne${res.length>1?'s':''}${res.length-ok.length?` · ${res.length-ok.length} non trouvée(s), ignorée(s)`:''}${ok.length-ks.length?` · ${ok.length-ks.length} doublon(s)`:''}</p>
+   <label class="chk"><input type="radio" name="imM" value="une" checked> Une opportunité par parcelle</label><label class="chk"><input type="radio" name="imM" value="groupe"> Une seule opportunité qui les regroupe</label><label class="chk"><input type="checkbox" id="imS"> Suivre aussi ces parcelles en veille (6 mois)</label>`:'';
+  d.querySelector('#imOk').disabled=!ks.length;};
+ d.querySelector('#imGo').onclick=async()=>{const P0=IMP.parse(d.querySelector('#imT').value);if(!P0.lignes.length){toast('Aucune ligne à importer');return;}if(P0.lignes.length>200){toast('200 lignes au plus par import');return;}
+  res=P0.lignes.map(l=>Object.assign({},l,{statut:'en attente'}));draw();const S=await spw();const pr=d.querySelector('#imP');
+  for(const [i,r] of res.entries()){pr.textContent=`Ligne ${i+1} sur ${res.length}…`;
+   try{if(r.capakey){const zi=zoneIdx(r.capakey);if(zi>=0){r.rec=Object.assign(parcelRecord(P[zi]),{origine:'import'});r.statut='Trouvée (zone test)';}
+     else{const f=await S.parcelByCapakey(r.capakey);if(f){r.rec={capakey:f.attributes.CAPAKEY,libelle:f.attributes.CAPAKEY,commune:f.attributes.NOM_COMMUNE||'',surface:Math.round(S.polyArea(f.geometry)),origine:'import',source:'Cadastre SPW (CADMAP 2025)',date:new Date().toISOString().slice(0,10)};r.statut='Trouvée';}else r.statut='CaPaKey introuvable';}}
+    else if(r.adresse){const L=await S.searchAddress(r.adresse);if(!L.length)r.statut='Adresse introuvable';else{const a=L[0];const f=await S.parcelAtPoint(a.x,a.y);
+     if(!f)r.statut='Aucune parcelle à cette adresse';else{const ad=`${a.RUE_NM} ${a.ADR_NUMERO}, ${a.CODE_POSTAL} ${a.COM_NM}`;r.rec={capakey:f.attributes.CAPAKEY,libelle:f.attributes.CAPAKEY,commune:a.COM_NM||f.attributes.NOM_COMMUNE||'',surface:Math.round(S.polyArea(f.geometry)),adresse:ad,origine:'import',source:'Adresse ICAR et cadastre SPW',date:new Date().toISOString().slice(0,10)};r.statut='Trouvée par l\'adresse';
+      if(L.length>1)r.avert=`${L.length} adresses possibles, retenu : ${ad}`;}}}
+    else r.statut='Ni CaPaKey ni adresse';}catch(e){r.statut='SPW indisponible';r.avert=e.message;}
+   draw();}
+  pr.textContent='Vérification terminée.';};
+ d.querySelector('#imOk').onclick=ev=>{const ok=res.filter(r=>r.rec);const seen=new Set();const u=ok.filter(r=>!seen.has(r.rec.capakey)&&seen.add(r.rec.capakey));if(!u.length){ev.preventDefault();return;}
+  const src='Import CSV'+(nom?' : '+nom:'');const mode=(d.querySelector('[name=imM]:checked')||{}).value;let n=0,last=null;
+  if(mode==='groupe'){last=DB.createOpportunite({parcelles:u.map(r=>r.rec),source:src});const nt=u.filter(r=>r.note).map(r=>`${r.rec.capakey} : ${r.note}`).join('\n');if(nt)DB.updateOpportunite(last.id,{note:nt},'note de l\'import');n=1;}
+  else for(const r of u){if(DB.oppsOfParcelle(r.rec.capakey).length)continue;last=DB.createOpportunite({parcelles:[r.rec],source:src});if(r.note)DB.updateOpportunite(last.id,{note:r.note},'note de l\'import');n++;}
+  if(d.querySelector('#imS')&&d.querySelector('#imS').checked)u.forEach(r=>DB.suivre(r.rec.capakey,{raison:src,duree:6,commune:r.rec.commune}));
+  toast(`${n} opportunité${n>1?'s':''} créée${n>1?'s':''}${mode!=='groupe'&&n<u.length?` (${u.length-n} parcelle(s) déjà au pipeline)`:''}`);counts();viewOpps();};};
 function viewOpps(){
  const all=Object.values(DB.load().opportunites);const el=$('#oppV');
  const communes=[...new Set(all.map(o=>o.commune).filter(Boolean))].sort();
  let L=all.filter(o=>(!oppF.statut||o.statut===oppF.statut)&&(!oppF.commune||o.commune===oppF.commune)&&(!oppF.min||o.surface>=+oppF.min)&&(!oppF.q||(o.nom+' '+o.responsable+' '+o.parcelles.join(' ')).toLowerCase().includes(oppF.q.toLowerCase())));
  L.sort((a,b)=>oppF.tri==='surface'?b.surface-a.surface:oppF.tri==='nom'?a.nom.localeCompare(b.nom):b.maj.localeCompare(a.maj));
  const cnt=k=>all.filter(o=>o.statut===k).length;
- el.innerHTML=head('Pipeline','Opportunités foncières repérées et étudiées. Une opportunité peut regrouper plusieurs parcelles.',`<div class="seg" id="oppSeg"><button data-v="table" class="${oppView==='table'?'on':''}">Tableau</button><button data-v="kanban" class="${oppView==='kanban'?'on':''}">Kanban</button></div><a class="btn" href="#carte">${ic('map')}Prospecter</a>`)+
+ el.innerHTML=head('Pipeline','Opportunités foncières repérées et étudiées. Une opportunité peut regrouper plusieurs parcelles.',`<div class="seg" id="oppSeg"><button data-v="table" class="${oppView==='table'?'on':''}">Tableau</button><button data-v="kanban" class="${oppView==='kanban'?'on':''}">Kanban</button></div><button class="ghost" onclick="importDialog()">${ic('plus')}Importer un CSV</button><a class="btn" href="#carte">${ic('map')}Prospecter</a>`)+
  `<div class="kpis" style="margin-bottom:16px">${[['Toutes',all.length,''],...DB.OPP_STATUTS.map(([k,l])=>[l,cnt(k),k])].map(([l,v,k])=>`<button class="kpi kpi-btn ${oppF.statut===k?'on':''}" data-st="${k}"><div class="l">${l}</div><div class="v" style="font-size:22px">${v}</div></button>`).join('')}</div>
  <div class="card" style="margin-bottom:16px;padding:12px 16px"><div class="filters"><div style="position:relative;flex:2"><svg class="i" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--mute)"><use href="#i-search"/></svg><input id="ofQ" style="padding-left:34px" placeholder="Nom, parcelle, responsable" value="${esc(oppF.q)}"></div>
   <select id="ofC"><option value="">Toutes les communes</option>${communes.map(c=>`<option ${c===oppF.commune?'selected':''}>${esc(c)}</option>`).join('')}</select>
