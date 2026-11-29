@@ -515,3 +515,11 @@ ul.alerts .aic{color:var(--text-2);margin-top:2px}ul.alerts .at{font-weight:400}
 ul.alerts li.unread .at{font-weight:650;color:var(--ink)}ul.alerts li.unread{background:rgba(127,169,209,.06)}
 ul.alerts .ab{min-width:0}
 ul.alerts table.kv{width:auto;max-width:100%}ul.alerts table.kv th{padding-right:18px}
+/* Glossaire */
+abbr.gl{text-decoration:underline dotted var(--text-3,#9aa3ad);text-underline-offset:3px;cursor:help}
+abbr.gl:focus{outline:2px solid var(--blue-600);outline-offset:1px;border-radius:2px}
+#glTip{position:fixed;z-index:1000;background:var(--ink,#1e2b3b);color:#fff;font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:8px;box-shadow:var(--sh-3);pointer-events:none}
+#glTip[hidden]{display:none}
+dl.glos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px;margin:8px 0 0}
+dl.glos>div{padding:8px 0;border-bottom:1px solid var(--line)}dl.glos dt{font-weight:600;color:var(--ink)}dl.glos dd{margin:2px 0 0;font-size:var(--fs-sm,13px);color:var(--text-2)}
+@media (max-width:900px){dl.glos{grid-template-columns:1fr}}

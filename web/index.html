@@ -1300,6 +1300,17 @@ function tachesListe(ts){if(!ts.length)return '<p class="small muted" style="mar
  return `<li class="${t.fait?'done':''}"><label class="chk" style="min-height:0"><input type="checkbox" data-tk="${t.src||'g'}|${t.op||''}|${t.id}" ${t.fait?'checked':''}> <span class="${late?'neg':''}">${esc(t.titre)}</span></label><div class="xs faint">${t.echeance?`<span class="${late?'neg':''}">${late?'En retard · ':''}${dt(t.echeance)}</span>`:'Sans échéance'}${t.priorite&&t.priorite!=='normale'?` · priorité ${t.priorite}`:''}${c?` · <a href="#contacts/${c.id}">${esc(DB.contactNom(c))}</a>`:''}${t.dossier?` · <a href="${dossierHref(t.dossier)}">${esc(dossierNom(t.dossier))}</a>`:''}</div></li>`;}).join('')}</ul>`;}
 function bindTaches(root,re){root.querySelectorAll('[data-tk]').forEach(cb=>cb.onchange=()=>{const [src,op,id]=cb.dataset.tk.split('|');if(src==='op')DB.setTache(op,id,{fait:cb.checked});else DB.setTacheG(id,{fait:cb.checked});re();});}
 let tkF={dossier:'',priorite:'',faites:false};
+/* ---------- Glossaire : info-bulles sur les termes (cahier § 30) ---------- */
+let GL=null,glT=null;
+async function glossaire(){GL=GL||await import('./js/glossaire.js');
+ document.querySelectorAll('.main section .page').forEach(pg=>{if(pg.offsetParent)GL.annoter(pg);});}
+function glTip(e){const a=e.target.closest&&e.target.closest('abbr.gl');let tip=$('#glTip');
+ if(!a){if(tip&&e.type!=='mouseover')tip.hidden=true;else if(tip&&e.type==='mouseover')tip.hidden=true;return;}
+ if(!tip){tip=document.createElement('div');tip.id='glTip';tip.setAttribute('role','tooltip');document.body.appendChild(tip);}
+ tip.innerHTML=`<b>${esc(a.dataset.t)}</b><br>${esc(a.dataset.def)}`;tip.hidden=false;const r=a.getBoundingClientRect();const w=Math.min(320,innerWidth-16);tip.style.width=w+'px';
+ const x=Math.max(8,Math.min(r.left,innerWidth-w-8));const below=r.bottom+tip.offsetHeight+10<innerHeight;tip.style.left=x+'px';tip.style.top=(below?r.bottom+6:r.top-tip.offsetHeight-6)+'px';}
+document.addEventListener('mouseover',glTip);document.addEventListener('focusin',glTip);document.addEventListener('focusout',()=>{const t=$('#glTip');if(t)t.hidden=true;});
+new MutationObserver(()=>{clearTimeout(glT);glT=setTimeout(glossaire,120);}).observe(document.querySelector('.main'),{childList:true,subtree:true});
 /* ---------- Veille et alertes (cahier § 8) ---------- */
 let VE=null,veF={type:'',commune:'',etat:'non_lues',recherche:''},VRUN=false;
 const VEIC={recherche:'filter',echeance:'doc',maj:'scan',changement:'chart'};
@@ -1394,6 +1405,8 @@ function viewBib(){const el=$('#bibV');const L=DB.ratios();
  (L.length?L.map(r=>{const on=ratioActif(r);return `<div class="card" style="margin-bottom:16px"><div class="card-h"><div><h3>${esc(r.nom)}</h3><p class="small muted" style="margin:2px 0 0">Source : ${esc(r.source)} · ${dt(r.date)}${r.note?` · ${esc(r.note)}`:''}</p></div><div class="row">${on?'<span class="badge st-ok">Appliqué au bilan</span>':`<button class="sm" data-ra="${r.id}">Appliquer au bilan</button>`}<button class="ghost sm" data-re="${r.id}">Modifier</button><button class="quiet sm" data-rd="${r.id}" aria-label="Supprimer">${ic('x')}</button></div></div>
   <div class="rgrid">${Object.entries(r.valeurs).map(([k,v])=>`<div><span class="xs faint">${esc(HL[k][0])}</span><b>${rFmt(k,v)}</b></div>`).join('')}</div></div>`;}).join(''):
   `<div class="card empty">${ic('book')}<h3>Aucun jeu de ratios</h3><p>Créez un jeu à partir de vos devis, de vos bilans passés ou d'un index publié (ABEX, Statbel…), avec sa source et sa date.</p></div>`);
+ el.insertAdjacentHTML('beforeend',`<div class="card no-gl" id="glos" style="margin-top:8px"><div class="card-h"><h3>Glossaire</h3><span class="small faint">Les termes soulignés en pointillé dans l'outil affichent leur définition au survol.</span></div><dl class="glos" id="glosL"></dl></div>`);
+ import('./js/glossaire.js').then(m=>{GL=m;const x=$('#glosL');if(x)x.innerHTML=m.GLOSSAIRE.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('');});
  $('#rNew').onclick=()=>ratioForm();
  el.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>ratioForm(DB.ratios().find(r=>r.id===b.dataset.re)));
  el.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{const r=DB.ratios().find(x=>x.id===b.dataset.rd);const d=dialog('Supprimer le jeu de ratios',`<p class="small">Supprimer « ${esc(r.nom)} » ? Les simulations déjà enregistrées gardent leurs valeurs et leur source.</p>`,`<button value="ok" id="rdOk">Supprimer</button>`);d.querySelector('#rdOk').onclick=()=>{DB.deleteRatios(r.id);viewBib();};});
