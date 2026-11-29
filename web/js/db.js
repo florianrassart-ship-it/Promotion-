@@ -393,6 +393,35 @@
     return out;
   }
 
+  /* veille et alertes (cahier § 8) : parcelles suivies avec empreinte datée, alertes dédoublonnées par clé */
+  const ALERTE_TYPES = [['recherche', 'Nouvelle parcelle pour une recherche'], ['echeance', 'Échéance de veille'], ['maj', 'Données mises à jour'], ['changement', 'Changement sur une parcelle suivie']];
+  function suivies() { const d = load(); d.suivies = d.suivies || {}; return Object.values(d.suivies).sort((a, b) => (a.echeance || '').localeCompare(b.echeance || '')); }
+  function suivie(k) { return ((load().suivies) || {})[k] || null; }
+  function suivre(k, o = {}) {
+    const d = load(); d.suivies = d.suivies || {}; const mois = +o.duree || 6; const depuis = now().slice(0, 10);
+    const x = Object.assign(d.suivies[k] || { capakey: k, depuis, empreinte: null, empreinteDate: null, derniereAlerte: null }, { commune: o.commune || (d.suivies[k] || {}).commune || '', raison: o.raison ?? (d.suivies[k] || {}).raison ?? '', duree: mois });
+    x.echeance = addMonths(x.depuis, mois); d.suivies[k] = x; persist('Parcelle suivie', `${k} · ${mois} mois`); return x;
+  }
+  function addMonths(dd, n) { const x = new Date(dd + 'T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); return x.toISOString().slice(0, 10); }
+  function prolonger(k, mois) { const x = suivie(k); if (!x) return null; x.duree = (+x.duree || 0) + mois; x.echeance = addMonths(x.depuis, x.duree); persist('Veille prolongée', `${k} : jusqu’au ${x.echeance}`); return x; }
+  function arreterSuivi(k) { const d = load(); if (d.suivies && d.suivies[k]) { delete d.suivies[k]; persist('Suivi arrêté', k); } }
+  function setEmpreinte(k, e, date) { const x = suivie(k); if (!x) return; x.empreinte = e; x.empreinteDate = date || now(); persist('Veille : empreinte', k); }
+  function alertes() { const d = load(); d.alertes = d.alertes || []; return d.alertes; }
+  // Une alerte par clé (type, parcelle, mise à jour) : la même cause ne crée jamais deux alertes.
+  function alerter(a, silent) {
+    const l = alertes(); if (a.cle && l.some(x => x.cle === a.cle)) return null;
+    const x = Object.assign({ id: uid('a'), date: now(), lue: false, ignoree: false, detail: [] }, a); l.unshift(x);
+    if (x.capakey && suivie(x.capakey)) suivie(x.capakey).derniereAlerte = x.date;
+    if (!silent) persist('Alerte', x.titre); return x;
+  }
+  function marquerLues(ids, lue = true) { const s = new Set(ids); alertes().forEach(a => { if (s.has(a.id)) a.lue = lue; }); persist(lue ? 'Alertes lues' : 'Alertes non lues', `${ids.length}`); }
+  function ignorerAlerte(id) { const a = alertes().find(x => x.id === id); if (!a) return; a.ignoree = true; a.lue = true; persist('Alerte ignorée', a.titre); }
+  function echeancesVeille(today = now().slice(0, 10)) {
+    const out = []; for (const s of suivies()) if (s.echeance && s.echeance <= today) { const a = alerter({ type: 'echeance', cle: `echeance|${s.capakey}|${s.echeance}`, capakey: s.capakey, commune: s.commune, titre: `Parcelle ${s.capakey} à réexaminer`, texte: `Suivie depuis le ${s.depuis.split('-').reverse().join('/')}, durée de ${s.duree} mois atteinte le ${s.echeance.split('-').reverse().join('/')}.`, source: 'Veille Terralis' }, true); if (a) out.push(a); }
+    if (out.length) persist('Échéances de veille', `${out.length}`); return out;
+  }
+  function nonLues() { return alertes().filter(a => !a.lue && !a.ignoree).length; }
+
   /* bibliothèque de ratios sourcés (cahier § 11) */
   function ratios() { const d = load(); d.ratios = d.ratios || {}; return Object.values(d.ratios).sort((a, b) => b.maj.localeCompare(a.maj)); }
   function saveRatios(r) {
@@ -405,7 +434,7 @@
   function profil() { return Object.assign({ societe: '' }, load().profil || {}); }
   function setProfil(p) { const d = load(); d.profil = Object.assign(profil(), p); persist('Profil de société modifié', Object.keys(p).join(', ')); return d.profil; }
 
-  g.TerralisDB = { JALONS, JALON_STATUTS, jalons, jalonStatut, dependants, setJalonPlan, addJalon, delJalon, MAITRISE, OFFRE_STATUTS, CONDITIONS, COMPROMIS, nego, setMaitrise, saveOffre, delOffre, setCompromis, load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
+  g.TerralisDB = { ALERTE_TYPES, suivies, suivie, suivre, prolonger, arreterSuivi, setEmpreinte, alertes, alerter, marquerLues, ignorerAlerte, echeancesVeille, nonLues, JALONS, JALON_STATUTS, jalons, jalonStatut, dependants, setJalonPlan, addJalon, delJalon, MAITRISE, OFFRE_STATUTS, CONDITIONS, COMPROMIS, nego, setMaitrise, saveOffre, delOffre, setCompromis, load, onChange, useBackend, lastSave: () => lastSave, OPP_STATUTS, ETAPES, PHASES, CONTACT_TYPES, DROITS, ECH_TYPES, ECH_RES, contacts, contact, contactNom, saveContact, deleteContact, addEchange, tachesG, addTacheG, setTacheG, delTacheG, toutesTaches, ratios, saveRatios, deleteRatios, etapeOf, isDone, autoCheck, AUTO_AIDE, ACQ_ITEMS, ACQ_STATUTS, NEGO_TYPES, statutLabel, phaseTitle,
     upsertParcelle, parcelle, oppsOfParcelle, createOpportunite, updateOpportunite, addParcellesToOpportunite, removeParcelle, deleteOpportunite,
     createOperation, addOpportuniteToOperation, operationParcelles, updateOperation, setCheck, setJalon, setPhase, progress, phaseProgress,
     addTache, setTache, delTache, addNote, addDocument, setDocument, setNego, addNegoEvent, setAcq, saveSimulation, deleteOperation,
